@@ -26,7 +26,8 @@ const CELL_CLASS = "px-5 py-3 max-sm:block max-sm:py-1.5 max-sm:text-start max-s
 const TABLE_CLASS = "text-pms-table max-sm:block";
 const BODY_CLASS = "max-sm:block";
 const HEAD_ROW_CLASS = "max-sm:flex max-sm:flex-wrap max-sm:items-center";
-const BODY_ROW_CLASS = "max-sm:block max-sm:py-2";
+/** The row is the area that a link in it spreads over. */
+const BODY_ROW_CLASS = "relative max-sm:block max-sm:py-2";
 /** A heading with no control: on a phone each value names itself, so only assistive technology reads it. */
 const PLAIN_HEAD_CLASS = "max-sm:sr-only";
 
