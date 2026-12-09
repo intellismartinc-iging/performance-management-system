@@ -154,7 +154,7 @@ describe("the KPI Goal Templates, as in Figma", () => {
     renderGoals();
 
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search templates...");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search");
     expect(filterWords()).toEqual(["All Statuses"]);
   });
 

@@ -117,7 +117,6 @@ export function BehavioralTemplateList({
         getRowId={getRowId}
         emptyMessage={empty}
         noMatchMessage="No templates match these filters."
-        searchPlaceholder="Search templates..."
         searchText={(row) => `${row.name ?? ""} ${row.description ?? ""}`}
         sortDates={{ updated: (row) => row.updatedAt }}
         filters={[

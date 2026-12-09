@@ -165,6 +165,7 @@ export function ListingPaginationSkeleton() {
   return (
     <div
       aria-hidden="true"
+      data-slot="skeleton-pager"
       className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2"
     >
       <Skeleton className="me-auto h-[1lh] w-40 text-pms-label" />

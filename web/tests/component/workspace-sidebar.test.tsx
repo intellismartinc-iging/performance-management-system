@@ -36,12 +36,20 @@ describe("the sidebar header", () => {
     expect(screen.getByRole("img", { name: "HRDotNet Performance" })).toHaveAttribute("src", expect.stringContaining("hrdotnet-logo.png"));
   });
 
-  it("caps the logo at 220px wide", () => {
+  it("caps the logo at 278px wide, the width in the design", () => {
     renderWorkspace();
 
     const logo = screen.getByRole("img", { name: "HRDotNet Performance" });
-    expect(logo).toHaveClass("max-w-55");
-    expect(logo).not.toHaveClass("max-w-69.5");
+    expect(logo).toHaveClass("max-w-69.5");
+    expect(logo).not.toHaveClass("max-w-55");
+  });
+
+  it("aligns the logo to the start, in line with the company and the search", () => {
+    renderWorkspace();
+
+    const row = screen.getByRole("img", { name: "HRDotNet Performance" }).parentElement;
+    expect(row).toHaveClass("justify-between");
+    expect(row).not.toHaveClass("justify-center");
   });
 
   it("shows the company as text that cannot be activated", () => {

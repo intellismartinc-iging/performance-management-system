@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { EnrollPlanForm } from "@/features/pip/components/enroll-plan-form";
 import { PipFormPage } from "@/features/pip/components/pip-form-page";
+import { EnrollSkeleton } from "@/features/pip/components/pip-form-skeleton";
 import { PipNotice } from "@/features/pip/components/pip-notice";
 import { getScopedEmployees } from "@/features/pip/services/pip-reader";
 
@@ -21,5 +22,5 @@ export async function EnrollmentContent() {
 }
 
 export default function EnrollPage() {
-  return <Suspense fallback={<p role="status">Loading enrollment.</p>}><EnrollmentContent /></Suspense>;
+  return <Suspense fallback={<EnrollSkeleton />}><EnrollmentContent /></Suspense>;
 }

@@ -147,7 +147,6 @@ export function ReviewCyclesTable({
       getRowId={getRowId}
       emptyMessage={empty}
       noMatchMessage="No cycles match these filters."
-      searchPlaceholder="Search cycles..."
       searchText={(cycle) => cycle.name}
       sortDates={{ deadline: (cycle) => cycle.deadline }}
       tabs={[{ value: "all", label: "All Cycles" }, stateTab("draft"), stateTab("active"), stateTab("completed")]}

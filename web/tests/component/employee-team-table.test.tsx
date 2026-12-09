@@ -21,15 +21,24 @@ describe("EmployeeTeamTable", () => {
     ]);
   });
 
-  it("shows the name as plain text (no modal, Lester 2026-12-09), with the position under it and the initials avatar", () => {
+  it("shows the name as plain text (no modal, Lester 2026-12-09), with the initials avatar and no position under it (user, 2026-12-09)", () => {
     render(<EmployeeTeamTable employees={[MEMBER]} />);
 
     const row = within(screen.getAllByRole("row")[1]!);
     expect(row.queryByRole("link")).toBeNull();
     expect(row.getByText("Iging DotTech")).toBeTruthy();
-    expect(row.getAllByText("Software Engineer")).toHaveLength(2);
+    expect(row.getAllByText("Software Engineer")).toHaveLength(1);
     expect(row.getByText("ID")).toBeTruthy();
     expect(row.getByText("Engineering")).toBeTruthy();
+  });
+
+  it("shows the first and last name only, with no middle name or suffix", () => {
+    render(<EmployeeTeamTable employees={[{ ...MEMBER, firstName: "Mary", middleName: "Ann", lastName: "Lopez", suffix: "III" }]} />);
+
+    const cell = within(screen.getAllByRole("row")[1]!).getAllByRole("cell")[0]!;
+    expect(cell).toHaveTextContent("Mary Lopez");
+    expect(cell).not.toHaveTextContent("Ann");
+    expect(cell).not.toHaveTextContent("III");
   });
 
   it.each([

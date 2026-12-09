@@ -55,7 +55,6 @@ export function EmployeeListing({ result, params, lookups, emptyAction }: Employ
     <div className="grid min-w-0 gap-5">
       <FilterBar
         searchLabel="Search employees"
-        searchPlaceholder="Search employee name, code, or email..."
         searchValue={search}
         onSearchChange={changeSearch}
         filters={[

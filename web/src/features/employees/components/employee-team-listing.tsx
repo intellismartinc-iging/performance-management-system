@@ -58,7 +58,6 @@ export function EmployeeTeamListing({
     <div className="grid min-w-0 gap-5">
       <FilterBar
         searchLabel="Search employees"
-        searchPlaceholder="Search team members..."
         searchValue={search}
         onSearchChange={changeSearch}
         filters={[

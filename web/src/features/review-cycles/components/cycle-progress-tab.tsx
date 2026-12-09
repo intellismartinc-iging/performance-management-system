@@ -50,7 +50,6 @@ export function CycleProgressTab({ participants, onReopen, listKey }: CycleProgr
           listKey={listKey}
           rows={rows}
           getRowId={(row) => row.assignmentId}
-          searchPlaceholder="Search employee or evaluator..."
           searchText={(row) => `${row.person.name} ${row.evaluatorName}`}
           emptyMessage="This cycle has no assignments yet."
           noMatchMessage="No assignments match these filters."

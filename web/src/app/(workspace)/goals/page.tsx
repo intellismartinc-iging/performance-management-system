@@ -1,32 +1,27 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { InlineSkeleton } from "@/components/molecules/inline-skeleton";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { GOALS_PAGE } from "@/constants/listing-pages";
+import { GoalsSkeleton } from "@/features/position-goals/components/goals-skeleton";
 
 import { GoalsContent } from "./goals-content";
 import { GoalsDescription } from "./goals-description";
 
-const title = "Goals";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: GOALS_PAGE.title };
 
 export default function GoalsPage({ searchParams }: { searchParams?: Promise<{ record?: string | string[] }> }) {
   return (
     <ListingPageTemplate
-      title={title}
+      title={GOALS_PAGE.title}
       description={
-        <Suspense fallback={null}>
+        <Suspense fallback={<InlineSkeleton className="w-96 max-w-full" />}>
           <GoalsDescription />
         </Suspense>
       }
     >
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading your goals.
-          </p>
-        }
-      >
+      <Suspense fallback={<GoalsSkeleton />}>
         <GoalsContent searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>

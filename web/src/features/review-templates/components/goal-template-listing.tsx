@@ -97,7 +97,6 @@ export function GoalTemplateListing({
     <div className="grid min-w-0 gap-5">
       <FilterBar
         searchLabel="Search template or position"
-        searchPlaceholder="Search templates..."
         searchValue={query}
         onSearchChange={changeSearch}
         filters={[

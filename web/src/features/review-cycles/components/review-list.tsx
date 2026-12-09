@@ -133,7 +133,6 @@ export function ReviewList({ page, params, isAdmin, isManager }: ReviewListProps
           )}
           <FilterBar
             searchLabel="Search"
-            searchPlaceholder="Search"
             searchValue={query}
             onSearchChange={changeSearch}
             // Written out one by one: a list built by a function reads the ref during render (react-hooks/refs).

@@ -19,6 +19,8 @@ import { formatWorkspaceDate } from "@/utils/workspace-date";
 const INITIAL = { query: "", status: FILTER_ALL, page: 1, pageSize: 10 };
 const STATUS_OPTIONS = PIP_STATUSES.map((value) => ({ value, label: PIP_STATUS_LABELS[value] }));
 const CLOSED = new Set(["completed", "not_met", "cancelled"]);
+/** The four counts over the list. The loading state draws the same grid. */
+export const STAFF_METRICS_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4";
 
 interface StaffPlanListProps {
   plans: readonly ImprovementPlanListItemDto[];
@@ -67,7 +69,7 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
 
   return (
     <div className="grid min-w-0 gap-pms-section">
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={STAFF_METRICS_CLASS}>
         <MetricCard label="Awaiting Planning" value={plans.filter((plan) => plan.state === "awaiting_planning").length} />
         <MetricCard label="Active Plans" value={plans.filter((plan) => plan.state === "active").length} />
         <MetricCard label="Awaiting Assessment" value={plans.filter((plan) => plan.hasWeekAwaitingAssessment).length} />
@@ -75,7 +77,6 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
       </div>
       <FilterBar
         searchLabel="Search plans"
-        searchPlaceholder="Search"
         searchValue={state.query}
         onSearchChange={(query) => change({ query, page: 1 })}
         filters={[{

@@ -2,26 +2,21 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/molecules/page-header";
+import { PIP_PLAN_TITLE } from "@/constants/listing-pages";
+import { PlanPageFrame } from "@/features/pip/components/plan-page-frame";
+import { PlanSkeleton } from "@/features/pip/components/plan-skeleton";
 
 import { PlanContent, type PlanContentProps } from "./plan-content";
 
-const title = "Improvement Plan";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: PIP_PLAN_TITLE };
 
 export default function PlanPage({ params }: PlanContentProps) {
   return (
-    <div className="grid w-full min-w-0 gap-4 px-pms-gutter py-6">
-      <PageHeader title={title} />
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading the plan.
-          </p>
-        }
-      >
+    <PlanPageFrame>
+      <PageHeader title={PIP_PLAN_TITLE} />
+      <Suspense fallback={<PlanSkeleton />}>
         <PlanContent params={params} />
       </Suspense>
-    </div>
+    </PlanPageFrame>
   );
 }

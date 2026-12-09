@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { TableCard } from "@/components/molecules/table-card";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { MY_TEAM_PAGE } from "@/constants/listing-pages";
 import { PAGE_SIZE_OPTIONS } from "@/constants/page-size";
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { EmployeeNotice } from "@/features/employees/components/employee-notice";
+import { EmployeeTeamListSkeleton } from "@/features/employees/components/employee-team-list-skeleton";
 import { EmployeeTeamListing } from "@/features/employees/components/employee-team-listing";
-import { EmployeeTeamTable } from "@/features/employees/components/employee-team-table";
 import { getEmployees } from "@/features/employees/services/employee-reader";
 import {
   buildTeamHref,
@@ -18,9 +18,7 @@ import {
 import { getLookups } from "@/features/lookups/services/lookup-reader";
 import { getPageSize } from "@/services/page-size-preference";
 
-const title = "My Team";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: MY_TEAM_PAGE.title };
 
 interface MyTeamPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -66,16 +64,10 @@ async function MyTeam({ searchParams }: MyTeamPageProps) {
 export default function MyTeamPage({ searchParams }: MyTeamPageProps) {
   return (
     <ListingPageTemplate
-      title={title}
-      description="Employees who report to you."
+      title={MY_TEAM_PAGE.title}
+      description={MY_TEAM_PAGE.description}
     >
-      <Suspense
-        fallback={
-          <TableCard>
-            <EmployeeTeamTable employees={[]} isLoading />
-          </TableCard>
-        }
-      >
+      <Suspense fallback={<EmployeeTeamListSkeleton />}>
         <MyTeam searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>

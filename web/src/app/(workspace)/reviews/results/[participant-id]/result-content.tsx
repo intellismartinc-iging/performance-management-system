@@ -3,12 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { PageHeader } from "@/components/molecules/page-header";
+import { RESULT_TITLE } from "@/constants/listing-pages";
 import { buttonVariants } from "@/components/ui/button";
 import { ResultDetails } from "@/features/review-cycles/components/result-details";
 import { ReviewListNotice } from "@/features/review-cycles/components/review-list-notice";
 import { getResult } from "@/features/review-cycles/services/result-reader";
-
-export const RESULT_TITLE = "Employee Evaluation Results";
 
 export interface ResultContentProps {
   params: Promise<{ "participant-id": string }>;

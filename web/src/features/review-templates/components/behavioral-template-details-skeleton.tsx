@@ -1,4 +1,4 @@
-import { PINNED_BODY_CLASS } from "@/components/molecules/pinned-body";
+import { PINNED_BODY_CLASS } from "@/constants/pinned-layout";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

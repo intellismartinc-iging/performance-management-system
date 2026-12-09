@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { TableCard } from "@/components/molecules/table-card";
+import { HeaderActionSkeleton } from "@/components/molecules/header-action-skeleton";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { KPI_TEMPLATES_PAGE } from "@/constants/listing-pages";
 import { GoalTemplateCreateAction } from "@/features/review-templates/components/goal-template-create-action";
 import { GoalTemplateList } from "@/features/review-templates/components/goal-template-list";
+import { GoalTemplateListSkeleton } from "@/features/review-templates/components/template-list-skeletons";
 import { GoalTemplateListing } from "@/features/review-templates/components/goal-template-listing";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
 import { GoalTemplateSavedNotice } from "@/features/review-templates/components/goal-template-saved-notice";
@@ -16,9 +18,7 @@ import {
 } from "@/features/review-templates/services/goal-template-selection";
 import { getPageSize } from "@/services/page-size-preference";
 
-const title = "KPI Goal Templates";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: KPI_TEMPLATES_PAGE.title };
 
 interface KpiGoalTemplatePageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -70,15 +70,15 @@ export default function KpiGoalTemplatePage({
 }: KpiGoalTemplatePageProps) {
   return (
     <ListingPageTemplate
-      title={title}
-      description="Define measurable, role-specific performance indicators."
+      title={KPI_TEMPLATES_PAGE.title}
+      description={KPI_TEMPLATES_PAGE.description}
       actions={
-        <Suspense fallback={null}>
+        <Suspense fallback={<HeaderActionSkeleton roles={["hr"]} width="w-40" />}>
           <GoalTemplateCreateAction />
         </Suspense>
       }
     >
-      <Suspense fallback={<TableCard><GoalTemplateList templates={[]} isLoading /></TableCard>}>
+      <Suspense fallback={<GoalTemplateListSkeleton />}>
         <KpiGoalTemplates searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>

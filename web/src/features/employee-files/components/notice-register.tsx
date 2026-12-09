@@ -33,7 +33,6 @@ export function NoticeRegister({ employeeId, rows, showsDrafts, isOwnFile }: Not
       listKey={`nte:${employeeId}`}
       rows={rows}
       getRowId={(row) => row.noticeId}
-      searchPlaceholder="Search"
       searchText={(row) => `${row.subject} ${row.category}`}
       filters={[
         {

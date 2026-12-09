@@ -51,7 +51,7 @@ describe("the cycle register", () => {
 
     expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["All Cycles", "Draft", "Active", "Completed"]);
     expect(names()).toEqual(["Alpha", "Bravo", "Charlie"]);
-    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveAttribute("placeholder", "Search cycles...");
+    expect(screen.getByRole("searchbox", { name: "Search" })).toHaveAttribute("placeholder", "Search");
   });
 
   it.each([
@@ -108,7 +108,7 @@ describe("the behavioral templates", () => {
     setup();
 
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search templates...");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search");
   });
 
   it.each([
@@ -140,7 +140,7 @@ describe("the goals of others", () => {
     setup();
 
     expect(screen.getAllByRole("searchbox")).toHaveLength(1);
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search employees...");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search");
   });
 
   it.each([

@@ -40,7 +40,7 @@ describe("EmployeeTeamListing", () => {
 
     expect(
       screen.getByLabelText("Search employees").getAttribute("placeholder"),
-    ).toBe("Search team members...");
+    ).toBe("Search");
     expect(
       screen.getByRole("combobox", { name: "Department" }).textContent,
     ).toContain("All Departments");

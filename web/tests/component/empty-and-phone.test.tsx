@@ -29,7 +29,7 @@ describe("a filtered table with no match", () => {
       rows={["Ana"]}
       columns={[{ id: "name", heading: "Name", renderCell: (row: string) => row }]}
       getRowId={(row) => row}
-      searchPlaceholder="Search..."
+     
       searchText={(row) => row}
       filters={[]}
       tabs={[{ value: "all", label: "All" }, { value: "none", label: "Nothing", matches: () => false }]}
@@ -163,10 +163,10 @@ describe("a table on a phone", () => {
 });
 
 describe("what the browser check found", () => {
-  it("writes the search label in the box when a list gives no placeholder", () => {
-    render(<ListingToolbar searchLabel="Search templates..." searchValue="" onSearchChange={vi.fn()} />);
+  it("writes the same word in the box of every search, whatever its label says", () => {
+    render(<ListingToolbar searchLabel="Search templates" searchValue="" onSearchChange={vi.fn()} />);
 
-    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search templates...");
+    expect(screen.getByRole("searchbox")).toHaveAttribute("placeholder", "Search");
   });
 
   // A short heading stays on one line. Only the two template tables let a sort heading wrap.

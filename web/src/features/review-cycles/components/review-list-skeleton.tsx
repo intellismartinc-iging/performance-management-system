@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 
 import { ListingPaginationSkeleton } from "@/components/molecules/listing-pagination";
 import { ListingToolbarSkeleton } from "@/components/molecules/listing-toolbar";
-import { PINNED_BODY_CLASS } from "@/components/molecules/pinned-body";
+import { PINNED_BODY_CLASS } from "@/constants/pinned-layout";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { TableCard } from "@/components/molecules/table-card";
 import { DataTableSkeleton } from "@/components/organisms/data-table-skeleton";

@@ -90,10 +90,11 @@ describe("RecordContent", () => {
 });
 
 describe("AccomplishmentPage", () => {
-  it("names the page and says that it loads", () => {
+  it("names the page and shows a skeleton while it loads", () => {
     render(<AccomplishmentPage params={new Promise(() => {})} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Goals" })).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the report.");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveClass("skeleton-reveal");
   });
 });

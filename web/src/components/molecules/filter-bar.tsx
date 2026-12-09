@@ -22,7 +22,6 @@ export interface FilterConfig {
 interface FilterBarProps {
   searchLabel: string;
   searchValue: string;
-  searchPlaceholder?: string;
   onSearchChange: (value: string) => void;
   filters: readonly FilterConfig[];
   /** A filter that is not a select, a date range for example. It stands after the selects and clears with them. */
@@ -33,7 +32,6 @@ interface FilterBarProps {
 export function FilterBar({
   searchLabel,
   searchValue,
-  searchPlaceholder,
   onSearchChange,
   filters,
   extra,
@@ -48,14 +46,13 @@ export function FilterBar({
     <ListingToolbar
       searchLabel={searchLabel}
       searchValue={searchValue}
-      searchPlaceholder={searchPlaceholder}
       onSearchChange={onSearchChange}
       filters={[...filters.map((filter) => {
         const allLabel = filter.allLabel ?? "All";
         const chosen = filter.options.find((option) => option.value === filter.value);
         const controlId = `${id}-${filter.id}`;
         return (
-          <div key={filter.id} className="w-full min-w-0 sm:w-48">
+          <div key={filter.id} className="w-full min-w-0 sm:w-auto sm:min-w-48">
             <Label htmlFor={controlId} className="sr-only">
               {filter.label}
             </Label>

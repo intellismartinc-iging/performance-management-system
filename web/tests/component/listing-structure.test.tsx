@@ -59,7 +59,7 @@ const ONE_CARD_CASES = [
       rows={["Ana"]}
       columns={[{ id: "name", heading: "Name", renderCell: (row: string) => row }]}
       getRowId={(row) => row}
-      searchPlaceholder="Search..."
+     
       searchText={(row) => row}
       filters={[]}
       emptyMessage="None"
@@ -157,6 +157,24 @@ describe("FilterBar", () => {
     expect(screen.getByRole("searchbox", { name: "Search" })).toBeTruthy();
     expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("All statuses");
     expect(screen.queryByRole("button", { name: "Clear Filters" })).toBeNull();
+  });
+
+  it("grows each filter box past 12rem when its words need it, instead of cutting them", () => {
+    render(<FilterBar searchLabel="Search" searchValue="" onSearchChange={vi.fn()} filters={[{ ...status, value: FILTER_ALL }]} />);
+
+    const box = screen.getByRole("combobox", { name: "Status" }).parentElement;
+    expect(box).toHaveClass("sm:w-auto", "sm:min-w-48");
+    expect(box).not.toHaveClass("sm:w-48");
+  });
+
+  it("opens the list as wide as its longest item, never narrower than the box and never wider than the screen", async () => {
+    render(<FilterBar searchLabel="Search" searchValue="" onSearchChange={vi.fn()} filters={[{ ...status, value: FILTER_ALL }]} />);
+
+    await userEvent.setup().click(screen.getByRole("combobox", { name: "Status" }));
+
+    const list = (await screen.findByRole("option", { name: "Locked" })).closest('[data-slot="select-content"]');
+    expect(list).toHaveClass("w-max", "min-w-[max(9rem,var(--anchor-width))]", "max-w-(--available-width)");
+    expect(list).not.toHaveClass("w-(--anchor-width)");
   });
 
   it("shows the chosen item alone, with no filter name before it, and clears every filter", async () => {
