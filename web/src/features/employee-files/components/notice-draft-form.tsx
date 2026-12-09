@@ -15,6 +15,7 @@ import { RecordFormShell } from "@/features/employee-files/components/record-for
 import { employeeHref } from "@/features/employee-files/services/employee-names";
 import { noticeRequestOf, type NoticeDraft } from "@/features/employee-files/services/file-requests";
 import { useProblemFocus } from "@/hooks/use-problem-focus";
+import { withoutProblems } from "@/utils/form-problems";
 import type { FormActionResult } from "@/types/form-action";
 
 interface NoticeDraftFormProps {
@@ -54,7 +55,11 @@ export function NoticeDraftForm({ employeeId, today, draft, onSave }: NoticeDraf
   const [problems, setProblems] = useState<FormActionResult>(NO_PROBLEMS);
   const [isPending, startTransition] = useTransition();
   const showProblems = useProblemFocus(formRef, problems, setProblems);
-  const set = (name: keyof NoticeDraft) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+  // A field that has a value no longer holds the error of the empty one.
+  const set = (name: keyof NoticeDraft) => (value: string) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    setProblems((current) => withoutProblems(current, [name], []));
+  };
   const back = `${employeeHref(employeeId)}?tab=nte`;
   const errors = problems.fieldErrors;
   // A category from before the fixed list stays choosable on its own draft.

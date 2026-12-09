@@ -114,3 +114,12 @@ export function draftOf(week: {
     followUpReason: "",
   };
 }
+
+/**
+ * The fields of a week form that an edit changed, by the names of its problems. The problem of the
+ * end date shows under the start, and the end follows the start: a new start answers both.
+ */
+export function editedWeekFields(before: WeekDraft, after: WeekDraft): string[] {
+  const changed = (Object.keys(after) as (keyof WeekDraft)[]).filter((field) => before[field] !== after[field]);
+  return changed.includes("startDate") ? [...changed, "endDate"] : changed;
+}

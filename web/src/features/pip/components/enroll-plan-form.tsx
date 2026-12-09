@@ -9,10 +9,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PipFormPage } from "@/features/pip/components/pip-form-page";
+import { PIP_FORM_CARD_CLASS, PipFormPage } from "@/features/pip/components/pip-form-page";
 import { enrollPlan, getEnrollmentEvaluations } from "@/features/pip/services/pip-actions";
 import { enrollRequestOf, type EnrollDraft } from "@/features/pip/services/plan-forms";
 import { planningHref } from "@/features/pip/services/planning-links";
+import { withoutFieldErrors } from "@/utils/form-problems";
 
 interface EnrollPlanFormProps {
   employees: readonly { employeeId: string; name: string }[];
@@ -31,7 +32,12 @@ export function EnrollPlanForm({ employees }: EnrollPlanFormProps) {
   const [message, setMessage] = useState("");
   const [created, setCreated] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const set = (name: keyof EnrollDraft) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+  // A field that has a value no longer holds the error of the empty one.
+  const clearError = (name: string) => setErrors((current) => withoutFieldErrors(current, [name]));
+  const set = (name: keyof EnrollDraft) => (value: string) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    clearError(name);
+  };
   const employeeId = values.employeeId;
   const result = evaluation?.employeeId === employeeId ? evaluation.result : undefined;
 
@@ -67,7 +73,7 @@ export function EnrollPlanForm({ employees }: EnrollPlanFormProps) {
       action={<Button type="submit" form={formId} className="min-h-pms-touch" disabled={isPending || created || employees.length === 0}>
         Enroll and Plan
       </Button>}>
-      <form id={formId} noValidate className="grid gap-5 rounded-pms-card border border-border bg-card p-5"
+      <form id={formId} noValidate className={PIP_FORM_CARD_CLASS}
         onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <h2 className="text-pms-card-title">General Information</h2>
         {message && <Alert variant="destructive"><AlertDescription>{message}</AlertDescription></Alert>}
@@ -79,10 +85,11 @@ export function EnrollPlanForm({ employees }: EnrollPlanFormProps) {
           <FormSelect label="Source KPI Evaluation" value={snapshotId === NO_EVALUATION ? null : snapshotId}
             disabled={!employeeId || result?.kind !== "ok"}
             placeholder="Select source KPI evaluation"
-            description={employeeId && !result ? "Loading released evaluations." : result && result.kind !== "ok" ? "Released evaluations are unavailable." : undefined}
+            isLoading={Boolean(employeeId && !result)}
+            description={result && result.kind !== "ok" ? "Released evaluations are unavailable." : undefined}
             options={[{ value: NO_EVALUATION, label: "No source evaluation" }, ...(result?.kind === "ok"
               ? result.data.map(({ snapshotId, name }) => ({ value: snapshotId, label: name })) : [])]}
-            onChange={setSnapshotId} error={errors.linkedEvaluationSnapshotId} />
+            onChange={(value) => { setSnapshotId(value); clearError("linkedEvaluationSnapshotId"); }} error={errors.linkedEvaluationSnapshotId} />
         </div>
         <FormField label="Plan Title" required error={errors.title}>
           {(control) => <Input {...control} className="min-h-pms-touch rounded-pms-control" placeholder="Enter plan title"

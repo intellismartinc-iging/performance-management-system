@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import type { PipActionResult } from "@/features/pip/services/pip-actions";
+import { withoutFieldErrors } from "@/utils/form-problems";
 
 interface AssessFormProps {
   /** Without a submitted update, the week is a missed update and needs its reason (Pip-010). */
@@ -24,6 +25,8 @@ export function AssessForm({ hasSubmittedUpdate, onAssess }: AssessFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<PipActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
+  // A field that has a value no longer holds the error of the empty one.
+  const clearError = (name: string) => setErrors((current) => withoutFieldErrors(current, [name]));
 
   function submit() {
     const parsed = assessPlanWeekRequestSchema.safeParse({
@@ -70,16 +73,16 @@ export function AssessForm({ hasSubmittedUpdate, onAssess }: AssessFormProps) {
             inputMode="decimal"
             className="min-h-pms-touch rounded-pms-control tabular-nums"
             value={actual}
-            onChange={(event) => setActual(event.currentTarget.value)}
+            onChange={(event) => { setActual(event.currentTarget.value); clearError("verifiedActual"); }}
           />
         )}
       </FormField>
       <FormField label="Remarks" required error={errors.remarks}>
-        {(control) => <Textarea {...control} rows={3} value={remarks} onChange={(event) => setRemarks(event.currentTarget.value)} />}
+        {(control) => <Textarea {...control} rows={3} value={remarks} onChange={(event) => { setRemarks(event.currentTarget.value); clearError("remarks"); }} />}
       </FormField>
       {!hasSubmittedUpdate && (
         <FormField label="Missed Update Reason" required error={errors.missedReason}>
-          {(control) => <Textarea {...control} rows={2} value={missedReason} onChange={(event) => setMissedReason(event.currentTarget.value)} />}
+          {(control) => <Textarea {...control} rows={2} value={missedReason} onChange={(event) => { setMissedReason(event.currentTarget.value); clearError("missedReason"); }} />}
         </FormField>
       )}
       <div>

@@ -91,6 +91,9 @@ describe("AddWeekPageForm", () => {
     await fill(user);
 
     expect(screen.getByLabelText("Week Ending")).toHaveValue("2026-12-13");
+    // Derived from the start, so it is shown disabled (not read-only: a read-only date still looks editable).
+    expect(screen.getByLabelText("Week Ending")).toBeDisabled();
+    expect(screen.getByLabelText("Week Ending")).not.toHaveAttribute("readonly");
     await choose(user, /^Focus Indicator/, "Indicator 1");
     await user.click(screen.getByRole("button", { name: "Add Weekly Section" }));
 

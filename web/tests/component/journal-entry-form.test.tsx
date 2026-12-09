@@ -47,6 +47,8 @@ describe("JournalEntryForm", () => {
     const recordedBy = screen.getByRole("textbox", { name: "Recorded By" });
     expect(recordedBy).toHaveValue("Maria Angeles");
     expect(recordedBy).toBeDisabled();
+    // A display-only value is a disabled box with no color of its own: every disabled field looks the same.
+    expect(recordedBy).not.toHaveClass("bg-muted");
     // A date box that can be changed has the border of an input, so it does not read as disabled.
     expect(screen.getByRole("button", { name: /^Entry Date/ })).toHaveClass("border-input", "bg-transparent");
     expect(screen.getByText("An entry cannot be edited or deleted after you add it.")).toBeVisible();

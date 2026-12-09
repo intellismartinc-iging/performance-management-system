@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import type { PipActionResult } from "@/features/pip/services/pip-actions";
+import { withoutFieldErrors } from "@/utils/form-problems";
 
 interface ProgressFormProps {
   /** On or after the last day of the week: the final submit is open (Pip-009). */
@@ -25,6 +26,8 @@ export function ProgressForm({ canSubmit, draft, onSave }: ProgressFormProps) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [result, setResult] = useState<PipActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
+  // A field that has a value no longer holds the error of the empty one.
+  const clearError = (name: string) => setErrors((current) => withoutFieldErrors(current, [name]));
 
   function save(isFinal: boolean) {
     // A blank actual is missing, never 0.
@@ -69,12 +72,12 @@ export function ProgressForm({ canSubmit, draft, onSave }: ProgressFormProps) {
             inputMode="decimal"
             className="min-h-pms-touch rounded-pms-control tabular-nums"
             value={actual}
-            onChange={(event) => setActual(event.currentTarget.value)}
+            onChange={(event) => { setActual(event.currentTarget.value); clearError("progressActual"); }}
           />
         )}
       </FormField>
       <FormField label="Remarks" required error={errors.remarks}>
-        {(control) => <Textarea {...control} rows={3} value={remarks} onChange={(event) => setRemarks(event.currentTarget.value)} />}
+        {(control) => <Textarea {...control} rows={3} value={remarks} onChange={(event) => { setRemarks(event.currentTarget.value); clearError("remarks"); }} />}
       </FormField>
       {!canSubmit && <p className="text-pms-label text-muted-foreground">You can submit on or after the last day of the week. Until then, save a draft.</p>}
       <div className="flex flex-wrap gap-2">

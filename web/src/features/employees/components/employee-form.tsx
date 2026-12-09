@@ -133,7 +133,7 @@ export function EmployeeForm({
     return (
       <FormField label={label} description={extra.description}>
         {(controlProps) => (
-          <Input {...controlProps} value={value} placeholder={extra.placeholder} readOnly disabled className={EMPLOYEE_CONTROL_CLASS} />
+          <Input {...controlProps} value={value} placeholder={extra.placeholder} disabled className={EMPLOYEE_CONTROL_CLASS} />
         )}
       </FormField>
     );

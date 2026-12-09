@@ -46,7 +46,7 @@ export function PlanningWeekFields({ week, sources, errors, onChange, sourceRequ
             onChange={(event) => set("startDate")(event.currentTarget.value)} />}
         </FormField>
         <FormField label="Week Ending">
-          {(control) => <Input {...control} className={INPUT} type="date" value={weekEndOf(week.startDate) ?? ""} readOnly aria-readonly="true" />}
+          {(control) => <Input {...control} className={INPUT} type="date" value={weekEndOf(week.startDate) ?? ""} disabled />}
         </FormField>
         <FormField label="Target Value" required error={errors.targetValue}>
           {(control) => <Input {...control} className={INPUT} type="number" min={0} step="any" inputMode="decimal"
