@@ -123,7 +123,7 @@ describe('PipPlansService', () => {
       [
         Cycle,
         table('cycleId', [
-          { cycleId: CYCLE, company: 'Acme' },
+          { cycleId: CYCLE, company: 'Acme', name: 'Annual Review' },
           { cycleId: OTHER_CYCLE, company: 'Other' },
         ]),
       ],
@@ -138,8 +138,9 @@ describe('PipPlansService', () => {
       [
         EvaluationSnapshot,
         table('snapshotId', [
-          { snapshotId: SNAP_RELEASED, cycleId: CYCLE, participantId: PART_EMPLOYEE, releasedAt: new Date('2026-11-20T00:00:00Z') },
-          { snapshotId: SNAP_UNRELEASED, cycleId: CYCLE, participantId: PART_EMPLOYEE, releasedAt: null },
+          { snapshotId: SNAP_RELEASED, goalsComponentScore: 2, cycleId: CYCLE, participantId: PART_EMPLOYEE, releasedAt: new Date('2026-11-20T00:00:00Z') },
+          { snapshotId: SNAP_UNRELEASED, cycleId: CYCLE, participantId: PART_EMPLOYEE, releasedAt: null, goalsComponentScore: 2 },
+          { snapshotId: guid(175), cycleId: CYCLE, participantId: PART_EMPLOYEE, releasedAt: new Date('2026-11-20T00:00:00Z'), goalsComponentScore: null },
           { snapshotId: SNAP_OF_OTHER, cycleId: CYCLE, participantId: PART_OTHER, releasedAt: new Date('2026-11-20T00:00:00Z') },
           { snapshotId: SNAP_FOREIGN, cycleId: OTHER_CYCLE, participantId: PART_FOREIGN, releasedAt: new Date('2026-11-20T00:00:00Z') },
         ]),
@@ -178,6 +179,25 @@ describe('PipPlansService', () => {
       expect(ids(await service.list('hr', { employeeId: OTHER }))).toEqual([P_OTHER]);
     });
 
+    it('batches summary reads for accessible plans and counts overdue unassessed weeks', async () => {
+      const result = await service.list('manager', {});
+      expect(result).toMatchObject([
+        { planId: P_DRAFT, totalWeeks: 0, assessedWeeks: 0, periodStart: null, periodEnd: null, referralCount: 0, hasWeekAwaitingAssessment: false },
+        { planId: P_TEAM, totalWeeks: 3, assessedWeeks: 1, periodStart: '2026-11-04', periodEnd: '2026-12-14', referralCount: 1, hasWeekAwaitingAssessment: true },
+      ]);
+      expect(tables.get(PipWeek)?.find).toHaveBeenCalledTimes(1);
+      expect(tables.get(PipSource)?.find).toHaveBeenCalledTimes(1);
+      expect(tables.get(PipWeekAssessment)?.find).toHaveBeenCalledTimes(1);
+      expect(tables.get(PipWeek)?.find.mock.calls[0]?.[0]?.where?.planId).toMatchObject({ value: [P_DRAFT, P_TEAM] });
+    });
+
+    it('skips summary reads when the caller cannot see a plan', async () => {
+      expect(await service.list('manager', { employeeId: OTHER })).toEqual([]);
+      expect(tables.get(PipWeek)?.find).not.toHaveBeenCalled();
+      expect(tables.get(PipSource)?.find).not.toHaveBeenCalled();
+      expect(tables.get(PipWeekAssessment)?.find).not.toHaveBeenCalled();
+    });
+
     it('gives a manager the plans of their current team, drafts included', async () => {
       expect(ids(await service.list('manager', {}))).toEqual([P_DRAFT, P_TEAM]);
       expect(await service.list('manager', { employeeId: OTHER })).toEqual([]);
@@ -195,6 +215,14 @@ describe('PipPlansService', () => {
       expect(own).toMatchObject({ planId: P_HR_OWN });
       expect(own).not.toHaveProperty('createdBy');
     });
+  });
+
+  it('lists only released KPI evaluations for an eligible employee in scope', async () => {
+    await expect(service.enrollmentEvaluations('manager', EMPLOYEE)).resolves.toEqual([
+      { snapshotId: SNAP_RELEASED, name: 'Annual Review' },
+    ]);
+    await expect(service.enrollmentEvaluations('manager', OTHER)).rejects.toBeInstanceOf(UnprocessableEntityException);
+    await expect(service.enrollmentEvaluations('employee', EMPLOYEE)).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   describe('get', () => {
@@ -287,6 +315,7 @@ describe('PipPlansService', () => {
     it('links a released result of the same employee only (Pip-003)', async () => {
       const linked = await service.create('hr', { ...body, linkedEvaluationSnapshotId: SNAP_RELEASED });
       expect(linked.linkedEvaluationSnapshotId).toBe(SNAP_RELEASED);
+      await expect(service.create('hr', { ...body, linkedEvaluationSnapshotId: guid(175) })).rejects.toBeInstanceOf(UnprocessableEntityException);
       for (const snapshotId of [SNAP_UNRELEASED, SNAP_OF_OTHER, SNAP_FOREIGN, guid(179)]) {
         await expect(service.create('hr', { ...body, linkedEvaluationSnapshotId: snapshotId })).rejects.toThrow(
           UnprocessableEntityException,
