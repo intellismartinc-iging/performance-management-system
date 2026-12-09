@@ -15,6 +15,7 @@ import { RecordFormShell } from "@/features/employee-files/components/record-for
 import { employeeHref } from "@/features/employee-files/services/employee-names";
 import { journalRequestOf, type JournalDraft } from "@/features/employee-files/services/file-requests";
 import { useProblemFocus } from "@/hooks/use-problem-focus";
+import { withoutProblems } from "@/utils/form-problems";
 import type { FormActionResult } from "@/types/form-action";
 
 interface JournalEntryFormProps {
@@ -38,7 +39,11 @@ export function JournalEntryForm({ employeeId, recordedBy, cycles, onAdd }: Jour
   const [problems, setProblems] = useState<FormActionResult>(NO_PROBLEMS);
   const [isPending, startTransition] = useTransition();
   const showProblems = useProblemFocus(formRef, problems, setProblems);
-  const set = (name: keyof JournalDraft) => (value: string) => setValues((current) => ({ ...current, [name]: value }));
+  // A field that has a value no longer holds the error of the empty one.
+  const set = (name: keyof JournalDraft) => (value: string) => {
+    setValues((current) => ({ ...current, [name]: value }));
+    setProblems((current) => withoutProblems(current, [name], []));
+  };
   const back = `${employeeHref(employeeId)}?tab=journal`;
   const errors = problems.fieldErrors;
 
@@ -109,7 +114,7 @@ export function JournalEntryForm({ employeeId, recordedBy, cycles, onAdd }: Jour
         <p className="text-pms-label text-muted-foreground">An entry cannot be edited or deleted after you add it.</p>
       </div>
       <FormField label="Recorded By">
-        {(control) => <Input {...control} disabled value={recordedBy} className="min-h-pms-touch rounded-pms-control bg-muted" />}
+        {(control) => <Input {...control} disabled value={recordedBy} className="min-h-pms-touch rounded-pms-control" />}
       </FormField>
       <FormSelect
         label="Related Evaluation Cycle"

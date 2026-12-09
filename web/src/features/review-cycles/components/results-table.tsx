@@ -56,7 +56,6 @@ export function ResultsTable({ caption, rows, emptyMessage, context }: ResultsTa
       listKey={isCycle ? caption : `${caption}:${rows[0]?.cycleId ?? ""}`}
       rows={rows}
       getRowId={(row) => row.participantId}
-      searchPlaceholder="Search by employee"
       searchText={(row) => row.employeeName}
       filters={isCycle ? [cycle, department] : [department]}
       emptyMessage={emptyMessage}

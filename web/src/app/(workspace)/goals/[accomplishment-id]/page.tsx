@@ -1,35 +1,31 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { InlineSkeleton } from "@/components/molecules/inline-skeleton";
 import { PageHeader } from "@/components/molecules/page-header";
+import { PageFrame } from "@/components/templates/page-frame";
+import { GOALS_PAGE } from "@/constants/listing-pages";
+import { GoalRecordSkeleton } from "@/features/position-goals/components/goals-skeleton";
 
 import { GoalsDescription } from "../goals-description";
 import { RecordContent, type RecordContentProps } from "./record-content";
 
-const title = "Goals";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: GOALS_PAGE.title };
 
 export default function AccomplishmentPage({ params }: RecordContentProps) {
   return (
-    <div className="grid w-full min-w-0 gap-4 px-pms-gutter py-6">
+    <PageFrame>
       <PageHeader
-        title={title}
+        title={GOALS_PAGE.title}
         description={
-          <Suspense fallback={null}>
+          <Suspense fallback={<InlineSkeleton className="w-96 max-w-full" />}>
             <GoalsDescription />
           </Suspense>
         }
       />
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading the report.
-          </p>
-        }
-      >
+      <Suspense fallback={<GoalRecordSkeleton />}>
         <RecordContent params={params} />
       </Suspense>
-    </div>
+    </PageFrame>
   );
 }

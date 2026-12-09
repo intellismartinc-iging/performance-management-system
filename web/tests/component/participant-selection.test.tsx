@@ -34,7 +34,7 @@ describe("ParticipantSelection", () => {
 
     expect(screen.getByRole("heading", { name: "Select Employees" })).toBeTruthy();
     expect(screen.getByText("Select existing HRDotNet employees. Selection persists across filters and pages.")).toBeTruthy();
-    expect(screen.getByRole("searchbox", { name: "Search Employees" })).toHaveAttribute("placeholder", "Search employees...");
+    expect(screen.getByRole("searchbox", { name: "Search Employees" })).toHaveAttribute("placeholder", "Search");
   });
 
   it("shows the employee ID and the manager in the order of the sample, and Not set without a manager", () => {

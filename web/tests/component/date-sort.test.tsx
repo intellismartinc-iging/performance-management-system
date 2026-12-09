@@ -71,6 +71,21 @@ describe("the due date of the reviews", () => {
     expect(sortButtons()).toHaveLength(1);
   });
 
+  // The ghost variant hovers gray, which does not blend with the blue tint of the header (user, 2026-12-09).
+  it("hovers with the tint of the header, and keeps the header text color", () => {
+    renderReviews();
+
+    const button = screen.getByRole("button", { name: "Due Date" });
+    expect(button).toHaveClass(
+      "hover:bg-(--pms-table-header-hover)",
+      "dark:hover:bg-(--pms-table-header-hover)",
+      "hover:text-(color:--pms-table-header-text)",
+    );
+    expect(button).not.toHaveClass("hover:bg-muted");
+    expect(button).not.toHaveClass("dark:hover:bg-muted/50");
+    expect(button).not.toHaveClass("hover:text-foreground");
+  });
+
   it.each([
     [{ page: 2 }, "/reviews?dueOrder=desc"],
     [{ dueOrder: "desc" as const }, "/reviews"],

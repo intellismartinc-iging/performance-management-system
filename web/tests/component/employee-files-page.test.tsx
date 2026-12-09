@@ -120,6 +120,14 @@ describe("FilesContent", () => {
     expect(screen.getByRole("row", { name: /James Cruz/ })).toHaveTextContent("No Entries");
   });
 
+  it("shows the initials avatar before each name, as My Team does", async () => {
+    getCurrentUser.mockResolvedValue(user("ADMIN"));
+    await renderContent();
+
+    const cell = screen.getByRole("link", { name: "Juan Cruz" }).closest("td")!;
+    expect(within(cell).getByText("JC")).toBeInTheDocument();
+  });
+
   // Eight columns of the design: they wrap, so Last Updated shows beside the menu at 1440.
   it("lets the eight columns wrap, with tighter sides", async () => {
     getCurrentUser.mockResolvedValue(user("ADMIN"));

@@ -10,10 +10,13 @@ import { PipFormPage } from "@/features/pip/components/pip-form-page";
 import { PlanningWeekFields } from "@/features/pip/components/planning-week-fields";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import { planWeek, type PipActionResult } from "@/features/pip/services/pip-actions";
-import { EMPTY_WEEK, weekRequestOf } from "@/features/pip/services/plan-forms";
+import { EMPTY_WEEK, editedWeekFields, weekRequestOf, type WeekDraft } from "@/features/pip/services/plan-forms";
 import { indicatorName } from "@/features/pip/services/plan-title";
+import { withoutProblems } from "@/utils/form-problems";
 
 const NEW_SOURCE = "new-source";
+/** The sentence over the form while a field is wrong: it goes with the last wrong field. */
+const CHECK_FIELDS = "Check the highlighted fields.";
 
 interface AddWeekPageFormProps {
   plan: Pick<ImprovementPlanDto, "planId" | "weeks" | "sources">;
@@ -39,13 +42,19 @@ export function AddWeekPageForm({ plan, employee, backHref, selectedFollowUp }: 
   const [isPending, startTransition] = useTransition();
   const followUp = followUps.find(({ weekId }) => weekId === selection);
 
+  // A field that has a value no longer holds the error of the empty one.
+  function edit(next: WeekDraft) {
+    setResult((current) => current && withoutProblems(current, editedWeekFields(week, next), [CHECK_FIELDS]));
+    setWeek(next);
+  }
+
   function submit() {
     if (isPending || saved || !selection) return;
     const checked = weekRequestOf(followUp ? { ...week, sourceId: followUp.sourceId ?? "" } : week, followUp?.weekId ?? null);
     const fieldErrors = { ...checked.errors };
     if (!followUp && !week.sourceId) fieldErrors.sourceId = "Choose the indicator this week covers.";
     if (!checked.body || Object.keys(fieldErrors).length > 0) {
-      setResult({ message: "Check the highlighted fields.", fieldErrors, blockers: [] });
+      setResult({ message: CHECK_FIELDS, fieldErrors, blockers: [] });
       return;
     }
     const body = checked.body;
@@ -72,7 +81,7 @@ export function AddWeekPageForm({ plan, employee, backHref, selectedFollowUp }: 
               <FormSelect label="Weekly Section Type" value={selection} options={choices} onChange={setSelection} />
             </div>}
             {choices.length === 1 && followUp && <p className="px-5 pt-5 text-pms-table">Follow up: {followUp.focus ?? followUp.startDate}</p>}
-            <PlanningWeekFields week={week} sources={sources} errors={result?.fieldErrors ?? {}} onChange={setWeek}
+            <PlanningWeekFields week={week} sources={sources} errors={result?.fieldErrors ?? {}} onChange={edit}
               sourceRequired={!followUp} followUp={Boolean(followUp)} />
           </section>
         ) : <p role="status" className="text-pms-table">There are no indicators or weeks eligible for a new section.</p>}

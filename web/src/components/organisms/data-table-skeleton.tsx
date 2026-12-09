@@ -25,11 +25,14 @@ export function SkeletonRows({
   rows,
   columnCount,
   leadingCells,
+  personColumn = false,
 }: {
   rows: number;
   columnCount: number;
   /** Narrow cells for the expand and select columns. */
   leadingCells: number;
+  /** The first column holds a person: an avatar circle and a bar, as the real row does. */
+  personColumn?: boolean;
 }) {
   return Array.from({ length: rows }, (_, rowIndex) => (
     <TableRow key={rowIndex} role="row" className={`hover:bg-transparent ${BODY_ROW_CLASS}`}>
@@ -38,13 +41,25 @@ export function SkeletonRows({
           <Skeleton className="size-4" />
         </TableCell>
       ))}
-      {Array.from({ length: columnCount }, (_, columnIndex) => (
-        <TableCell key={columnIndex} role="cell" className={CELL_CLASS}>
+      {Array.from({ length: columnCount }, (_, columnIndex) => {
+        const bar = (
           <Skeleton
             className={`h-5 ${SKELETON_WIDTHS[(rowIndex + columnIndex) % SKELETON_WIDTHS.length]}`}
           />
-        </TableCell>
-      ))}
+        );
+        return (
+          <TableCell key={columnIndex} role="cell" className={CELL_CLASS}>
+            {personColumn && columnIndex === 0 ? (
+              <div className="flex min-w-0 items-center gap-2">
+                <Skeleton className="size-8 shrink-0 rounded-full" />
+                <div className="min-w-0 flex-1 sm:min-w-40">{bar}</div>
+              </div>
+            ) : (
+              bar
+            )}
+          </TableCell>
+        );
+      })}
     </TableRow>
   ));
 }
@@ -59,6 +74,8 @@ interface DataTableSkeletonProps {
   expandable?: boolean;
   /** The real table has a sort button, so its heading row stays on a phone. */
   hasSort?: boolean;
+  /** The first column holds a person: an avatar circle and a bar, so each row is as tall as a real one. */
+  personColumn?: boolean;
 }
 
 /** Same table, header height, and cell padding as `DataTable`, for loading routes. */
@@ -69,6 +86,7 @@ export function DataTableSkeleton({
   selectable = false,
   expandable = false,
   hasSort = false,
+  personColumn = false,
 }: DataTableSkeletonProps) {
   const columns = headings?.length ?? columnCount;
   return (
@@ -94,6 +112,7 @@ export function DataTableSkeleton({
             rows={rows}
             columnCount={columns}
             leadingCells={(selectable ? 1 : 0) + (expandable ? 1 : 0)}
+            personColumn={personColumn}
           />
         </TableBody>
       </Table>

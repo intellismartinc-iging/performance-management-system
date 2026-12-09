@@ -14,17 +14,25 @@ interface PipFormPageProps {
   children: ReactNode;
 }
 
+/** The boxes of the page, shared with its loading state so that the two never drift apart. */
+export const PIP_FORM_PAGE_CLASS = "flex h-full min-h-0 min-w-0 flex-col gap-5 px-pms-gutter pt-3 sm:pt-5";
+export const PIP_FORM_HEAD_CLASS = "grid shrink-0 gap-1 pb-2";
+export const PIP_FORM_BODY_CLASS = "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-6 focus-visible:-outline-offset-2";
+export const PIP_BACK_LINK_CLASS = "min-h-pms-touch w-fit text-primary";
+/** The card of a form of PIP: the enrollment, and the details of a plan. */
+export const PIP_FORM_CARD_CLASS = "grid gap-5 rounded-pms-card border border-border bg-card p-5";
+
 export function PipFormPage({ title, description, backHref, backLabel = "Back to Plan", action, children }: PipFormPageProps) {
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col gap-5 px-pms-gutter pt-3 sm:pt-5">
-      <div className="grid shrink-0 gap-1 pb-2">
-        <Link href={backHref} prefetch={false} className={buttonVariants({ variant: "ghost", className: "min-h-pms-touch w-fit text-primary" })}>
+    <div className={PIP_FORM_PAGE_CLASS}>
+      <div className={PIP_FORM_HEAD_CLASS}>
+        <Link href={backHref} prefetch={false} className={buttonVariants({ variant: "ghost", className: PIP_BACK_LINK_CLASS })}>
           <ChevronLeftIcon aria-hidden="true" />{backLabel}
         </Link>
         <PageHeader title={title} description={description} actions={action} />
       </div>
       <div data-slot="pip-form-body" role="region" aria-label={`${title} content`} tabIndex={0}
-        className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-6 focus-visible:-outline-offset-2">
+        className={PIP_FORM_BODY_CLASS}>
         {children}
       </div>
     </div>

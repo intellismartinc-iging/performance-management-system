@@ -10,6 +10,25 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * A disabled control keeps the pointer, so that its not-allowed sign shows (pointer-events-none sent
+ * the pointer to the parent). Hover and press skip it, so that it does not light up. Both are
+ * defined here once: no class string, and no class that a caller adds, needs a guard.
+ */
+@custom-variant hover {
+  @media (hover: hover) {
+    &:hover:not(:is(:disabled, [data-disabled], [aria-disabled="true"])) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant active {
+  &:active:not(:is(:disabled, [data-disabled], [aria-disabled="true"])) {
+    @slot;
+  }
+}
+
 /* A page keeps its header in place, and scrolls only its body, where the screen has room for that. */
 @custom-variant pinned {
   @media (width >= 48rem) and (height >= 40rem) {

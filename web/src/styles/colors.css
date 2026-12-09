@@ -162,6 +162,8 @@
   --pms-subtitle: #475569;
   --pms-table-header: #e6f0fa;
   --pms-table-header-text: #475569;
+  /* Derived: the header text color at 10% over the header, for the sort button hover. */
+  --pms-table-header-hover: #d6e1ec;
   --pms-tab-active-text: #22638f;
   --pms-tab-active-line: var(--base-primary);
   --pms-button: var(--base-primary);
@@ -212,6 +214,7 @@
   --pms-subtitle: var(--muted-foreground);
   --pms-table-header: #22314a;
   --pms-table-header-text: #d8e2f0;
+  --pms-table-header-hover: #34435b;
   --pms-tab-active-text: #d8ecff;
   --pms-nav-hover: #18374a;
   --pms-nav-hover-foreground: #d8ecff;

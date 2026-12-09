@@ -623,11 +623,12 @@ describe("DetailsContent", () => {
 });
 
 describe("CycleDetailsPage", () => {
-  it("names the page and says that it loads", () => {
+  it("names the page and shows a skeleton while it loads", () => {
     render(<CycleDetailsPage params={new Promise(() => {})} searchParams={new Promise(() => {})} />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Cycle Details" })).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading the cycle.");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveClass("skeleton-reveal");
   });
 });
 

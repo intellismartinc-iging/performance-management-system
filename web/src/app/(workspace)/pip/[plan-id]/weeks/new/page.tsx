@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { AddWeekSkeleton } from "@/features/pip/components/pip-form-skeleton";
 import { PlanningPageContent } from "@/features/pip/components/planning-page-content";
 
 export const metadata: Metadata = { title: "Add Weekly Section" };
@@ -17,5 +18,5 @@ async function AddWeekRoute({ params, searchParams }: AddWeekRouteProps) {
 }
 
 export default function AddWeekPage(props: AddWeekRouteProps) {
-  return <Suspense fallback={<p role="status">Loading weekly planning.</p>}><AddWeekRoute {...props} /></Suspense>;
+  return <Suspense fallback={<AddWeekSkeleton />}><AddWeekRoute {...props} /></Suspense>;
 }

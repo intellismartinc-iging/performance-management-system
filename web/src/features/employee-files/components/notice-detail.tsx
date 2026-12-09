@@ -100,7 +100,7 @@ export function NoticeDetail({ notice, onRespond, onRead }: NoticeDetailProps) {
         <section className="grid max-w-pms-copy gap-4" aria-label="Your explanation">
           <FormField label="Your explanation" required error={explanationError}>
             {(control) => (
-              <Textarea {...control} rows={6} value={explanation} onChange={(event) => setExplanation(event.currentTarget.value)} />
+              <Textarea {...control} rows={6} value={explanation} onChange={(event) => { setExplanation(event.currentTarget.value); setExplanationError(undefined); }} />
             )}
           </FormField>
           <p className="text-pms-label text-muted-foreground">You can send one explanation. It cannot be changed after you send it.</p>

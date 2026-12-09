@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { CycleWizardSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 import { CycleWizard } from "@/features/review-cycles/components/cycle-wizard";
 import { ReviewCycleNotice } from "@/features/review-cycles/components/review-cycles-content";
 import { getReviewCycleOptions } from "@/features/review-cycles/services/review-cycle-reader";
@@ -18,7 +19,7 @@ async function NewReviewCycle() {
 
 export default function NewReviewCyclePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<CycleWizardSkeleton />}>
       <NewReviewCycle />
     </Suspense>
   );

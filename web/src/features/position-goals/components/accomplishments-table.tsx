@@ -103,7 +103,6 @@ export function AccomplishmentsTable({ caption, rows, emptyMessage, namesEmploye
       getRowId={getRowId}
       emptyMessage={emptyMessage}
       noMatchMessage="No reports match these filters."
-      searchPlaceholder="Search employees..."
       searchText={(row) => row.employeeName}
       filters={[
         {

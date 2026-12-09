@@ -162,7 +162,7 @@ export function DataTable<Row>({
                   <Button
                     type="button"
                     variant="ghost"
-                    className="-mx-2 h-auto max-w-full min-h-pms-touch rounded-pms-control text-start font-semibold uppercase"
+                    className="-mx-2 h-auto max-w-full min-h-pms-touch rounded-pms-control text-start font-semibold uppercase hover:bg-(--pms-table-header-hover) hover:text-(color:--pms-table-header-text) dark:hover:bg-(--pms-table-header-hover)"
                     onClick={() =>
                       sort.onChange(
                         column.id,

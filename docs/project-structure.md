@@ -330,13 +330,13 @@ web/
 │   │       ├── loading.tsx
 │   │       ├── error.tsx
 │   │       ├── not-found.tsx
-│   │       ├── 202-files/page.tsx
-│   │       ├── employees/page.tsx
-│   │       ├── goals/
+│   │       ├── 202-files/(list)/page.tsx    # With loading.tsx. files-content.tsx stays beside the group
+│   │       ├── employees/                  # page.tsx, loading.tsx
+│   │       ├── goals/                       # Every page below has its own loading.tsx with a skeleton (2026-12-09)
 │   │       │   ├── page.tsx                 # With goals-content.tsx and goals-description.tsx: the KPI reports
 │   │       │   └── [accomplishment-id]/     # page.tsx, record-content.tsx
-│   │       ├── my-team/page.tsx
-│   │       ├── pip/page.tsx
+│   │       ├── my-team/                    # page.tsx, loading.tsx
+│   │       ├── pip/(list)/page.tsx         # With loading.tsx. pip-content.tsx stays beside the group
 │   │       ├── reports/page.tsx
 │   │       ├── review-cycles/
 │   │       │   ├── page.tsx                 # Register

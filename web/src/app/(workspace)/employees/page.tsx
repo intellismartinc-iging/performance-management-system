@@ -2,15 +2,16 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 
-import { TableCard } from "@/components/molecules/table-card";
+import { HeaderActionSkeleton } from "@/components/molecules/header-action-skeleton";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { EMPLOYEES_PAGE } from "@/constants/listing-pages";
 import { PAGE_SIZE_OPTIONS } from "@/constants/page-size";
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { EmployeeCreateAction } from "@/features/employees/components/employee-create-action";
 import { EmployeeCreateDialog } from "@/features/employees/components/employee-create-dialog";
+import { EmployeeListSkeleton } from "@/features/employees/components/employee-list-skeleton";
 import { EmployeeListing } from "@/features/employees/components/employee-listing";
 import { EmployeeNotice } from "@/features/employees/components/employee-notice";
-import { EmployeeTable } from "@/features/employees/components/employee-table";
 import { EmployeeViewDialog } from "@/features/employees/components/employee-view-dialog";
 import {
   buildEmployeeHref,
@@ -22,9 +23,7 @@ import { getLookups } from "@/features/lookups/services/lookup-reader";
 import { EMPTY_LOOKUPS } from "@/features/lookups/services/lookup-types";
 import { getPageSize } from "@/services/page-size-preference";
 
-const title = "Employees";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: EMPLOYEES_PAGE.title };
 
 interface EmployeesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -79,21 +78,15 @@ async function Employees({ searchParams }: EmployeesPageProps) {
 export default function EmployeesPage({ searchParams }: EmployeesPageProps) {
   return (
     <ListingPageTemplate
-      title={title}
-      description="Employee records of the company."
+      title={EMPLOYEES_PAGE.title}
+      description={EMPLOYEES_PAGE.description}
       actions={
-        <Suspense fallback={null}>
+        <Suspense fallback={<HeaderActionSkeleton roles={["hr"]} width="w-41" />}>
           <EmployeeCreateAction />
         </Suspense>
       }
     >
-      <Suspense
-        fallback={
-          <TableCard>
-            <EmployeeTable employees={[]} viewHref={() => ""} isLoading />
-          </TableCard>
-        }
-      >
+      <Suspense fallback={<EmployeeListSkeleton />}>
         <Employees searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>

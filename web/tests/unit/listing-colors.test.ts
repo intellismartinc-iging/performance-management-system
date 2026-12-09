@@ -57,6 +57,16 @@ describe("the table and tab colors", () => {
     expect(token(light, "--pms-table-header")).toBe("#e6f0fa");
   });
 
+  // The sort button in the header hovers with the header text color at 10% over the header: the same hue, a little deeper.
+  it.each([
+    ["light", light, "#d6e1ec"],
+    ["dark", dark, "#34435b"],
+  ])("hovers the %s sort button with a tint of its header, with the header text at 4.5 to 1 or better", (_theme, block, hover) => {
+    expect(token(block, "--pms-table-header-hover")).toBe(hover);
+    expect(token(block, "--pms-table-header-hover")).not.toBe(token(block, "--pms-table-header"));
+    expect(contrast(token(block, "--pms-table-header-text"), hover)).toBeGreaterThanOrEqual(4.5);
+  });
+
   // The user chose the Figma blue for buttons. White on it measures 2.9 to 1: web/DESIGN.md records it.
   it("fills light buttons with the Figma blue, and leaves the action color for links", () => {
     expect(token(light, "--pms-button")).toBe("#559cda");

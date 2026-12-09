@@ -32,6 +32,35 @@ describe("EmployeeTable", () => {
     expect(container.firstElementChild?.className).not.toContain("[&_tbody_tr]");
   });
 
+  it("shows the initials avatar before the name, as My Team does, for a linked and an unlinked employee", () => {
+    render(
+      <EmployeeTable
+        employees={[RECORD, { ...RECORD, id: "emp-2", guid: null, firstName: "Mary", lastName: "Lopez" }]}
+        viewHref={() => "/employees"}
+      />,
+    );
+
+    const [linked, unlinked] = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]!);
+    expect(within(linked!).getByText("ID")).toBeInTheDocument();
+    expect(within(unlinked!).getByText("ML")).toBeInTheDocument();
+  });
+
+  it("shows the first and last name only, with no middle name or suffix", () => {
+    render(
+      <EmployeeTable
+        employees={[{ ...RECORD, middleName: "Dot", suffix: "Jr." }, { ...RECORD, id: "emp-2", guid: null, firstName: "Mary", middleName: "Ann", lastName: "Lopez", suffix: "III" }]}
+        viewHref={() => "/employees"}
+      />,
+    );
+
+    const [linked, unlinked] = screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[0]!);
+    expect(linked).toHaveTextContent("Iging DotTech");
+    expect(linked).not.toHaveTextContent("Dot Jr.");
+    expect(unlinked).toHaveTextContent("Mary Lopez");
+    expect(unlinked).not.toHaveTextContent("Ann");
+    expect(unlinked).not.toHaveTextContent("III");
+  });
+
   it("never underlines the name, not even on hover (2026-12-02)", () => {
     render(<EmployeeTable employees={[RECORD]} viewHref={() => "/employees"} />);
 

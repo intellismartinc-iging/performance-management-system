@@ -116,12 +116,13 @@ describe("GoalsContent", () => {
 });
 
 describe("GoalsPage", () => {
-  it("names the page and says that it loads", () => {
+  it("names the page and shows a skeleton while it loads", () => {
     getCurrentUser.mockReturnValue(new Promise(() => {}));
     getAccomplishments.mockReturnValue(new Promise(() => {}));
     render(<GoalsPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Goals" })).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent("Loading your goals.");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByRole("status")).toHaveClass("skeleton-reveal");
   });
 });

@@ -9,6 +9,7 @@ import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dia
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BackLink } from "@/features/employee-files/components/back-link";
+import { RECORD_CARD_CLASS, RECORD_FIELDS_CLASS, RECORD_FORM_CLASS } from "@/features/employee-files/components/record-form-classes";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 
 interface RecordFormShellProps {
@@ -43,7 +44,7 @@ export function RecordFormShell({ formRef, title, description, submitLabel, back
       <form
         ref={formRef}
         noValidate
-        className="grid min-w-0 gap-4"
+        className={RECORD_FORM_CLASS}
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
@@ -64,9 +65,9 @@ export function RecordFormShell({ formRef, title, description, submitLabel, back
             <AlertDescription>{message}</AlertDescription>
           </Alert>
         )}
-        <section aria-label="General Information" className="grid min-w-0 gap-4 rounded-pms-card border border-border bg-card p-4">
+        <section aria-label="General Information" className={RECORD_CARD_CLASS}>
           <h2 className="text-pms-card-title">General Information</h2>
-          <div className="grid min-w-0 items-start gap-4 md:grid-cols-2">{children}</div>
+          <div className={RECORD_FIELDS_CLASS}>{children}</div>
         </section>
       </form>
       <UnsavedChangesDialog

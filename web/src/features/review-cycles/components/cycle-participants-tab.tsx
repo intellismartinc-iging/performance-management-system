@@ -19,7 +19,6 @@ export function CycleParticipantsTab({ participants, listKey }: { participants: 
       listKey={listKey}
       rows={participants}
       getRowId={(person) => person.participantId}
-      searchPlaceholder="Search employee..."
       searchText={(person) => person.name}
       emptyMessage="This cycle has no participants."
       noMatchMessage="No participants match these filters."

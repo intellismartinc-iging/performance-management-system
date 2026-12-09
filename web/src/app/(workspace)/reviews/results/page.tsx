@@ -2,23 +2,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { RESULTS_PAGE } from "@/constants/listing-pages";
+import { ResultsSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 
 import { ResultsContent } from "./results-content";
 
-const title = "Results";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: RESULTS_PAGE.title };
 
 export default function ResultsPage() {
   return (
-    <ListingPageTemplate title={title} description="Finalized performance results that you may read.">
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading the results.
-          </p>
-        }
-      >
+    <ListingPageTemplate title={RESULTS_PAGE.title} description={RESULTS_PAGE.description}>
+      <Suspense fallback={<ResultsSkeleton />}>
         <ResultsContent />
       </Suspense>
     </ListingPageTemplate>

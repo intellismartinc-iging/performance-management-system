@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { CycleWizardSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 import { CycleWizard } from "@/features/review-cycles/components/cycle-wizard";
 import { ReviewCycleNotice } from "@/features/review-cycles/components/review-cycles-content";
 import { draftFromDetail } from "@/features/review-cycles/services/cycle-draft";
@@ -57,7 +58,7 @@ async function EditReviewCycle({ params }: EditReviewCyclePageProps) {
 
 export default function EditReviewCyclePage({ params }: EditReviewCyclePageProps) {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<CycleWizardSkeleton isEdit />}>
       <EditReviewCycle params={params} />
     </Suspense>
   );

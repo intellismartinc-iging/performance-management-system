@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 
 interface FormSelectProps<Value extends string> {
   /** Set it when an error summary must link to this control. */
@@ -25,6 +26,8 @@ interface FormSelectProps<Value extends string> {
   onChange: (value: Value) => void;
   placeholder?: string;
   description?: string;
+  /** The options are still coming: a skeleton line stands where the description goes. */
+  isLoading?: boolean;
   /** Inline error message. Also marks the control invalid. */
   error?: string;
   required?: boolean;
@@ -41,6 +44,7 @@ export function FormSelect<Value extends string>({
   onChange,
   placeholder = "Select an option",
   description,
+  isLoading,
   error,
   required,
   disabled,
@@ -51,7 +55,7 @@ export function FormSelect<Value extends string>({
   const descriptionId = `${id}-description`;
   const errorId = `${id}-error`;
   const describedBy =
-    [description && descriptionId, error && errorId]
+    [(description || isLoading) && descriptionId, error && errorId]
       .filter(Boolean)
       .join(" ") || undefined;
 
@@ -88,8 +92,10 @@ export function FormSelect<Value extends string>({
           ))}
         </SelectContent>
       </Select>
-      {description && (
-        <FieldDescription id={descriptionId}>{description}</FieldDescription>
+      {isLoading ? (
+        <Skeleton id={descriptionId} data-slot="skeleton-description" className="h-[1lh] w-48 max-w-full text-sm" />
+      ) : (
+        description && <FieldDescription id={descriptionId}>{description}</FieldDescription>
       )}
       {error && <FieldError id={errorId}>{error}</FieldError>}
     </Field>

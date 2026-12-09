@@ -11,7 +11,7 @@ const table = (listKey?: string) => (
     rows={rows}
     columns={[{ id: "name", heading: "Name", renderCell: (row: (typeof rows)[number]) => row.name }]}
     getRowId={(row) => row.id}
-    searchPlaceholder="Search numbers"
+   
     searchText={(row) => row.name}
     filters={[]}
     tabs={[

@@ -160,6 +160,7 @@ Source: Figma file "PMS", sampled from a screenshot of the Reviews page that the
 | `--pms-tab-active-line` | `--base-primary` | same | 2.81 on the light canvas; the weight and `aria-selected` also mark the tab |
 | `--pms-button` with `--pms-text-on-action` | `#559CDA` | `--pms-action` | 2.94, 6.08 |
 | `--pms-button-hover`, `--pms-button-pressed` | 90% and 80% of `--base-primary` over black | the action hover and pressed | 3.58 and 4.38, 7.61 and 9.23 |
+| `--pms-table-header-hover` (sort button in a header) | `#D6E1EC` | `#34435B` | 5.72, 7.65 (header text on it). Derived: the header text color at 10% over the header; added 2026-12-09, the designer to confirm |
 
 `components/ui/button.tsx` reads `--pms-button*` in its default variant, and the current page of the pager uses that variant. `tests/unit/listing-colors.test.ts` holds these pairs.
 
@@ -263,7 +264,7 @@ Source: thirteen images from the designer, 2026-12-04. Not read from the Figma i
 | Type chips | Coaching / Feedback `active`, Achievement `complete`, Performance Observation `--pms-journal-observation-*` (`#7a2fc0` on `#f5edff`, the same in both themes), any other stored value `neutral` |
 | Notice tones | Issued is green (`complete`) and Closed blue (`active`), as the images show: the reverse of the earlier mapping |
 | Notice view | A dialog over the file, named in the address (`?notice=`). Buttons by status; none on Closed or Cancelled. A cancel replaces the view with its reason dialog, with a red Confirm |
-| Forms | A page of their own: back link, header with the save, one "General Information" card of two columns from 48rem. "Recorded By" is a disabled box |
+| Forms | A page of their own: back link, header with the save, one "General Information" card of two columns from 48rem. "Recorded By" is a disabled box. A display-only value is always a `disabled` field with no color override of its own (Week Ending, the fixed fields of the employee form): never `readOnly`. A disabled control keeps the pointer and shows `cursor-not-allowed`; `hover` and `active` skip it (`globals.css`). A field that has a value loses its error (`withoutProblems`, `withoutFieldErrors`). Every search says `Search`; its accessible name stays specific |
 
 Changes from the images, for the designer to confirm:
 
@@ -516,6 +517,8 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | Mirror | Real titles, headings, and column headings are text (they are known before the data); only values are bars. The skeleton copies the box classes of the page, and a test keeps its headings equal to the real ones. Measured at 1440 px: the heading, tabs, filters, header, and rows of All Reviews sit where the real ones do; Review Details matches within 4 to 8 px, where the length of the data decides the rest |
 | Role | `useWorkspaceRole` (given by the workspace layout) chooses the shape: a manager has a third tab, and a person who is not HR reads a sentence over the filters |
 | Routes | `reviews/(list)/loading.tsx` and `reviews/[assignment-id]/loading.tsx`, and the `Suspense` fallback of each page. The list lives in the group `(list)` so that its loading state does not cover Results and Templates |
+| Forms and every other page (2026-12-09) | PIP (`enroll`, `[plan-id]`, `planning`, `weeks/new`), 202 Files (the employee file with its Journal and NTE tabs, the journal and notice forms, the notice), Goals, Review Cycles (register, wizard, details), Results, and the template lists each have a skeleton and a `loading.tsx` that shows the same thing as the page fallback. A form skeleton draws its real labels (`FieldSkeleton`) and a block of the real control height, in the boxes that the real form exports; a test keeps the labels equal. A description under a heading is an `InlineSkeleton` (a `span`), because a `p` cannot hold a `div`. A page never says "Loading..." and never stays blank: `tests/unit/loading-states.test.ts` holds it. Constants that a server file and a client file share live in a file with no `use client` (`tests/unit/server-client-constants.test.ts`) |
+| Listings (2026-12-09) | Employees, My Team, 202 Files and PIP each have a skeleton and a `loading.tsx` that shows the same thing as the page fallback (`202-files/(list)` and `pip/(list)` for the same reason as Reviews). The skeleton imports the box classes that its real table exports (`EMPLOYEE_TABLE_LAYOUT`, `TEAM_TABLE_LAYOUT`, `MASTERLIST_LAYOUT`, `STAFF_METRICS_CLASS`). A person column draws an avatar circle and a bar. A filter bar draws each "All ..." word as invisible text, because the real boxes grow with their words. Measured at 1440 px: `docs/handoffs/2026-12-09-listing-skeletons.md` |
 
 ## 7. Icons and media (`media.css`)
 

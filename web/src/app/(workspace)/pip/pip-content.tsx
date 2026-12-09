@@ -3,6 +3,7 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { PIP_PAGE } from "@/constants/listing-pages";
 import { getCurrentUser } from "@/features/auth/services/current-user";
 import { buttonVariants } from "@/components/ui/button";
 import { PipNotice } from "@/features/pip/components/pip-notice";
@@ -19,8 +20,7 @@ interface PipContentProps {
 
 export async function PipContent({ searchParams }: PipContentProps = {}) {
   const [user, plans, params] = await Promise.all([getCurrentUser(), getPlans(), searchParams]);
-  const title = "Performance Improvement Plan";
-  const description = "Weekly improvement goals, progress and assessments.";
+  const { title, description } = PIP_PAGE;
 
   if (plans.kind !== "ok") return (
     <ListingPageTemplate title={title} description={description}><PipNotice kind={plans.kind} /></ListingPageTemplate>

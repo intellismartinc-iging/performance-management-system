@@ -46,7 +46,6 @@ interface FilteredTableProps<Row> {
   rows: readonly Row[];
   columns: ComponentProps<typeof DataTable<Row>>["columns"];
   getRowId: (row: Row) => string;
-  searchPlaceholder: string;
   /** The words that the search looks in. */
   searchText: (row: Row) => string;
   filters: readonly TableFilter<Row>[];
@@ -95,7 +94,6 @@ export function FilteredTable<Row>(props: FilteredTableProps<Row>) {
       {props.lead}
       <FilterBar
         searchLabel="Search"
-        searchPlaceholder={props.searchPlaceholder}
         searchValue={query}
         onSearchChange={(value) => change({ query: value, page: 1 })}
         filters={filters.map(({ id, label, allLabel, options }) => ({

@@ -76,7 +76,6 @@ export function JournalEntryList({ employeeId, entries, today }: JournalEntryLis
     <div className="grid min-w-0 gap-4">
       <FilterBar
         searchLabel="Search"
-        searchPlaceholder="Search"
         searchValue={query}
         onSearchChange={(value) => change({ query: value })}
         filters={[

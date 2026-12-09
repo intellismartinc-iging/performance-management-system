@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { PersonCell } from "@/components/molecules/person-cell";
 import { FilteredTable } from "@/components/organisms/filtered-table";
 import { TABLE_NAME_LINK_CLASS } from "@/constants/table-name-link";
 import { employeeHref, nameOf } from "@/features/employee-files/services/employee-names";
@@ -10,16 +11,17 @@ import { formatWorkspaceDate } from "@/utils/workspace-date";
 
 const count = (value: number) => <span className="tabular-nums">{value}</span>;
 
+// Eight columns: their words wrap and their sides are tighter, so that all show beside the menu.
+export const MASTERLIST_LAYOUT = "min-w-0 [&_td]:whitespace-normal [&_th]:whitespace-normal sm:[&_td]:px-3 sm:[&_th]:px-3";
+
 /** The employees of 202 Files (HR: the company, a manager: the team). A row opens the file. */
 export function FilesMasterlist({ rows }: { rows: readonly MasterlistRow[] }) {
   return (
-    // Eight columns: their words wrap and their sides are tighter, so that all show beside the menu.
-    <div data-slot="files-masterlist" className="min-w-0 [&_td]:whitespace-normal [&_th]:whitespace-normal sm:[&_td]:px-3 sm:[&_th]:px-3">
+    <div data-slot="files-masterlist" className={MASTERLIST_LAYOUT}>
       <FilteredTable
         caption="Employees"
         rows={rows}
         getRowId={(row) => row.employeeId}
-        searchPlaceholder="Search"
         searchText={(row) => [nameOf(row), row.code, row.department, row.position, row.managerName].join(" ")}
         filters={[]}
         sortDates={{ updated: (row) => row.lastUpdated }}
@@ -30,9 +32,14 @@ export function FilesMasterlist({ rows }: { rows: readonly MasterlistRow[] }) {
             id: "name",
             heading: "Employee Name",
             renderCell: (row) => (
-              <Link className={TABLE_NAME_LINK_CLASS} href={employeeHref(row.employeeId)}>
-                {nameOf(row)}
-              </Link>
+              <PersonCell
+                name={nameOf(row)}
+                nameSlot={
+                  <Link className={TABLE_NAME_LINK_CLASS} href={employeeHref(row.employeeId)}>
+                    {nameOf(row)}
+                  </Link>
+                }
+              />
             ),
           },
           { id: "department", heading: "Department", renderCell: (row) => row.department },

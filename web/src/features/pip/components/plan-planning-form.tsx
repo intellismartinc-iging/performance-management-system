@@ -10,16 +10,19 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { PipFormPage } from "@/features/pip/components/pip-form-page";
+import { PIP_FORM_CARD_CLASS, PipFormPage } from "@/features/pip/components/pip-form-page";
 import { PlanningWeekFields } from "@/features/pip/components/planning-week-fields";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import { savePlanning, type PipActionResult } from "@/features/pip/services/pip-actions";
-import { draftOf, EMPTY_WEEK, weekRequestOf, type WeekDraft } from "@/features/pip/services/plan-forms";
+import { draftOf, EMPTY_WEEK, editedWeekFields, weekRequestOf, type WeekDraft } from "@/features/pip/services/plan-forms";
 import { indicatorName } from "@/features/pip/services/plan-title";
+import { withoutProblems } from "@/utils/form-problems";
 
 type EditablePlan = ImprovementPlanDto & { state: SavePipPlanningRequestDto["expected"]["state"] };
 interface WeekEntry { key: string; weekId: string | null; fields: WeekDraft }
 const FIRST_WEEK = "first-week";
+/** The sentence over the form while a field is wrong: it goes with the last wrong field. */
+const CHECK_FIELDS = "Check the highlighted fields.";
 
 interface PlanPlanningFormProps {
   plan: Pick<EditablePlan, "planId" | "state" | "title" | "enrollmentReason" | "weeks" | "sources" | "linkedEvaluationName" | "linkedEvaluationSnapshotId">;
@@ -40,6 +43,11 @@ export function PlanPlanningForm({ plan, employee, backHref, coverage }: PlanPla
   const [result, setResult] = useState<PipActionResult | null>(null);
   const [isPending, startTransition] = useTransition();
   const errors = result?.fieldErrors ?? {};
+
+  // A field that has a value no longer holds the error of the empty one.
+  function clear(edited: readonly string[]) {
+    setResult((current) => current && withoutProblems(current, edited, [CHECK_FIELDS]));
+  }
 
   function addWeek() {
     const key = crypto.randomUUID();
@@ -69,7 +77,7 @@ export function PlanPlanningForm({ plan, employee, backHref, coverage }: PlanPla
     }
     if (!checked.success || Object.keys(fieldErrors).length > 0) {
       setOpen(weeks.map(({ key }) => key));
-      setResult({ message: "Check the highlighted fields.", fieldErrors, blockers: [] });
+      setResult({ message: CHECK_FIELDS, fieldErrors, blockers: [] });
       return;
     }
     startTransition(async () => {
@@ -96,11 +104,11 @@ export function PlanPlanningForm({ plan, employee, backHref, coverage }: PlanPla
           submit();
         }}>
         <ResultAlert result={result} />
-        <section aria-labelledby="pip-plan-details" className="grid gap-5 rounded-pms-card border border-border bg-card p-5">
+        <section aria-labelledby="pip-plan-details" className={PIP_FORM_CARD_CLASS}>
           <h2 id="pip-plan-details" className="text-pms-card-title">Plan Details</h2>
           <FormField label="Plan Title" required error={errors.title}>
             {(control) => <Input {...control} className="min-h-pms-touch rounded-pms-control" value={details.title}
-              placeholder="Enter plan title" onChange={(event) => setDetails({ ...details, title: event.currentTarget.value })} />}
+              placeholder="Enter plan title" onChange={(event) => { clear(["title"]); setDetails({ ...details, title: event.currentTarget.value }); }} />}
           </FormField>
           {plan.linkedEvaluationSnapshotId && <div className="grid gap-1">
             <p className="text-pms-label text-muted-foreground">Source KPI Evaluation</p>
@@ -108,7 +116,7 @@ export function PlanPlanningForm({ plan, employee, backHref, coverage }: PlanPla
           </div>}
           <FormField label="Enrollment Reason" required error={errors.enrollmentReason}>
             {(control) => <Textarea {...control} rows={3} value={details.enrollmentReason} placeholder="Enter description"
-              onChange={(event) => setDetails({ ...details, enrollmentReason: event.currentTarget.value })} />}
+              onChange={(event) => { clear(["enrollmentReason"]); setDetails({ ...details, enrollmentReason: event.currentTarget.value }); }} />}
           </FormField>
         </section>
         {coverage}
@@ -137,7 +145,10 @@ export function PlanPlanningForm({ plan, employee, backHref, coverage }: PlanPla
                 </div>
                 <AccordionContent className="border-t border-border pb-0">
                   <PlanningWeekFields week={entry.fields} sources={options} errors={weekErrors}
-                    onChange={(fields) => setWeeks((current) => current.map((week) => week.key === entry.key ? { ...week, fields } : week))} />
+                    onChange={(fields) => {
+                      clear(editedWeekFields(entry.fields, fields).map((field) => `${prefix}${field}`));
+                      setWeeks((current) => current.map((week) => week.key === entry.key ? { ...week, fields } : week));
+                    }} />
                 </AccordionContent>
               </AccordionItem>
             );

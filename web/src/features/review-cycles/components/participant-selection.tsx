@@ -71,7 +71,6 @@ export function ParticipantSelection({
 
       <ListingToolbar
         searchLabel="Search Employees"
-        searchPlaceholder="Search employees..."
         searchValue={search}
         onSearchChange={(value) => {
           setSearch(value);

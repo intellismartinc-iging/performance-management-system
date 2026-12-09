@@ -213,7 +213,7 @@ export function WorkspaceSidebar({ role, companyName, mobileAccountMenu }: Works
           <Image src={icon} alt="HRDotNet" width={40} height={42} className="size-10 object-contain" />
         ) : (
           <>
-            <div className={`flex items-center gap-2 ${isMobile ? "justify-between" : "justify-center"}`}>
+            <div className="flex items-center justify-between gap-2">
               <Image
                 src={logo}
                 alt="HRDotNet Performance"
@@ -221,7 +221,7 @@ export function WorkspaceSidebar({ role, companyName, mobileAccountMenu }: Works
                 height={76}
                 loading="eager"
                 fetchPriority="high"
-                className="h-auto w-full max-w-55 min-w-0"
+                className="h-auto w-full max-w-69.5 min-w-0"
               />
               {isMobile && (
                 <Button
@@ -242,7 +242,7 @@ export function WorkspaceSidebar({ role, companyName, mobileAccountMenu }: Works
               <SidebarInput
                 type="search"
                 aria-label="Search menu"
-                placeholder="Search..."
+                placeholder="Search"
                 className="h-12 rounded-pms-control ps-11 text-pms-table placeholder:text-(color:--pms-nav-text)"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}

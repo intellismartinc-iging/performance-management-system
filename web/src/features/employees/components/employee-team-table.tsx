@@ -13,18 +13,17 @@ import {
   MANAGER_ASSIGNMENT_STATUS_TONES,
 } from "@/constants/domain-labels";
 import {
-  employeeFullName,
+  employeeListName,
   shownValue,
   type EmployeeRecord,
 } from "@/features/employees/services/employee-records";
 
 // Headings stay on one line; values wrap. A phone stacks the rows instead.
-const TABLE_LAYOUT =
+export const TEAM_TABLE_LAYOUT =
   "min-w-0 sm:[&_table]:min-w-2xl sm:[&_th]:whitespace-nowrap [&_td]:whitespace-normal";
 
 interface EmployeeTeamTableProps {
   employees: readonly EmployeeRecord[];
-  isLoading?: boolean;
   /** Given while a filter is on: an empty result offers Clear Filters. */
   onClearFilters?: () => void;
 }
@@ -32,10 +31,9 @@ interface EmployeeTeamTableProps {
 /** The manager's team. The rows open nothing: they already show the details (Lester 2026-12-09). An empty value shows "--". */
 export function EmployeeTeamTable({
   employees,
-  isLoading = false,
   onClearFilters,
 }: EmployeeTeamTableProps) {
-  if (!isLoading && employees.length === 0 && onClearFilters) {
+  if (employees.length === 0 && onClearFilters) {
     return (
       <NoMatches
         message="No team members match these filters"
@@ -43,7 +41,7 @@ export function EmployeeTeamTable({
       />
     );
   }
-  if (!isLoading && employees.length === 0) {
+  if (employees.length === 0) {
     return (
       <Empty>
         <EmptyHeader>
@@ -57,23 +55,17 @@ export function EmployeeTeamTable({
   }
 
   return (
-    <div className={TABLE_LAYOUT}>
+    <div className={TEAM_TABLE_LAYOUT}>
       <DataTable<EmployeeRecord>
         caption="Team members"
         rows={employees}
-        isLoading={isLoading}
         getRowId={(row) => row.id}
         emptyMessage="No team members yet"
         columns={[
           {
             id: "name",
             heading: "Employee name",
-            renderCell: (row) => (
-              <PersonCell
-                name={employeeFullName(row)}
-                subtitle={row.position ?? undefined}
-              />
-            ),
+            renderCell: (row) => <PersonCell name={employeeListName(row)} />,
           },
           {
             id: "department",

@@ -78,6 +78,11 @@ export function employeeFullName(
     .join(" ");
 }
 
+/** "First Last", for a list row: the middle name and the suffix show in the details. */
+export function employeeListName(employee: Pick<EmployeeRecord, "firstName" | "lastName">): string {
+  return `${employee.firstName} ${employee.lastName}`;
+}
+
 export const EMPTY_VALUE = "--";
 
 /** The text to show for a column, or EMPTY_VALUE when it is empty. */

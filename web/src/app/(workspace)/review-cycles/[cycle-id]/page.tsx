@@ -2,26 +2,21 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { PageHeader } from "@/components/molecules/page-header";
+import { PageFrame } from "@/components/templates/page-frame";
+import { CYCLE_DETAILS_TITLE } from "@/constants/listing-pages";
+import { CycleDetailsSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 
 import { DetailsContent, type DetailsContentProps } from "./details-content";
 
-const title = "Cycle Details";
-
-export const metadata: Metadata = { title };
+export const metadata: Metadata = { title: CYCLE_DETAILS_TITLE };
 
 export default function CycleDetailsPage({ params, searchParams }: DetailsContentProps) {
   return (
-    <div className="grid w-full min-w-0 gap-4 px-pms-gutter py-6">
-      <PageHeader title={title} />
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading the cycle.
-          </p>
-        }
-      >
+    <PageFrame>
+      <PageHeader title={CYCLE_DETAILS_TITLE} />
+      <Suspense fallback={<CycleDetailsSkeleton />}>
         <DetailsContent params={params} searchParams={searchParams} />
       </Suspense>
-    </div>
+    </PageFrame>
   );
 }

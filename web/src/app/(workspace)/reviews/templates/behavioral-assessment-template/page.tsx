@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { HeaderActionSkeleton } from "@/components/molecules/header-action-skeleton";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import { BEHAVIORAL_TEMPLATES_PAGE } from "@/constants/listing-pages";
+import { BehavioralTemplateListSkeleton } from "@/features/review-templates/components/template-list-skeletons";
 import { BehavioralTemplateCreateAction } from "@/features/review-templates/components/behavioral-template-create-action";
 import { BehavioralTemplateList } from "@/features/review-templates/components/behavioral-template-list";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
 import { GoalTemplateSavedNotice } from "@/features/review-templates/components/goal-template-saved-notice";
 import { getBehavioralTemplates } from "@/features/review-templates/services/behavioral-template-reader";
 
-const title = "Behavioral Assessment Templates";
+const title = BEHAVIORAL_TEMPLATES_PAGE.title;
 const SUBJECT = "behavioral assessment templates";
 
 export const metadata: Metadata = { title };
@@ -43,14 +46,14 @@ export default function BehavioralAssessmentTemplatePage({
   return (
     <ListingPageTemplate
       title={title}
-      description="Create and manage reusable forms for employee performance evaluations."
+      description={BEHAVIORAL_TEMPLATES_PAGE.description}
       actions={
-        <Suspense fallback={null}>
+        <Suspense fallback={<HeaderActionSkeleton roles={["hr"]} width="w-40" />}>
           <BehavioralTemplateCreateAction />
         </Suspense>
       }
     >
-      <Suspense fallback={<BehavioralTemplateList templates={[]} isLoading />}>
+      <Suspense fallback={<BehavioralTemplateListSkeleton />}>
         <BehavioralTemplates searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>
