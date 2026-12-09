@@ -6,8 +6,8 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { ExcludeIndicatorRequestDto, PipStatus, PlanWeekRequestDto } from '@pms/shared-types';
-import { DataSource, type EntityManager, type Repository } from 'typeorm';
+import type { ExcludeIndicatorRequestDto, PipStatus, PlanWeekRequestDto, SavePipPlanningRequestDto } from '@pms/shared-types';
+import { DataSource, In, type EntityManager, type Repository } from 'typeorm';
 import { writeAudit } from '../../../common/audit/write-audit.js';
 import { Notification } from '../../202-files/entities/notification.entity.js';
 import type { ScopeReaders } from '../../202-files/services/file-scope.js';
@@ -18,6 +18,8 @@ import { ManagerAssignment } from '../../review-cycles/entities/manager-assignme
 import { PipPlan } from '../entities/pip-plan.entity.js';
 import { PipSource } from '../entities/pip-source.entity.js';
 import { PipWeek } from '../entities/pip-week.entity.js';
+import { PipWeekUpdate } from '../entities/pip-week-update.entity.js';
+import { PipWeekAssessment } from '../entities/pip-week-assessment.entity.js';
 import { coverageBlockers } from './pip-coverage.js';
 import { changePlan, type PlanChange } from './pip-plan-change.js';
 
@@ -74,6 +76,58 @@ const datesOf = (week: Pick<PipWeek, 'sourceId' | 'startDate' | 'endDate'>) => (
   endDate: week.endDate,
 });
 
+function requireCurrentPlanning(plan: PipPlan, current: PipWeek[], expected: SavePipPlanningRequestDto['expected']): void {
+  if (!PLANNING_STATES.includes(plan.state)) throw new ConflictException('This plan is no longer editable.');
+  const timestamps = new Map(expected.weeks.map(({ weekId, updatedAt }) => [weekId, Date.parse(updatedAt)]));
+  if (
+    plan.state !== expected.state || (plan.title ?? null) !== expected.title
+    || (plan.enrollmentReason ?? null) !== expected.enrollmentReason
+    || timestamps.size !== expected.weeks.length || timestamps.size !== current.length
+    || current.some((week) => timestamps.get(week.weekId) !== week.updatedAt?.getTime())
+  ) throw new ConflictException('This plan changed. Reload the page before saving.');
+}
+
+function plannedSchedule(planId: string, current: PipWeek[], sources: PipSource[], submitted: SavePipPlanningRequestDto['weeks']): PipWeek[] {
+  const existing = new Map(current.map((week) => [week.weekId, week]));
+  const available = new Set(sources.filter((source) => !source.exclusionReason).map(({ sourceId }) => sourceId));
+  const now = new Date();
+  const seen = new Set<string>();
+  const result: PipWeek[] = [];
+  for (const { weekId, week } of submitted) {
+    const previous = weekId ? existing.get(weekId) : undefined;
+    if (weekId && (!previous || seen.has(weekId))) throw new UnprocessableEntityException('Choose distinct weeks of this plan.');
+    if (week.followUpOfWeekId || previous?.followUpOfWeekId) throw new UnprocessableEntityException('Follow-up weeks are added to active plans.');
+    if (week.sourceId && !available.delete(week.sourceId)) {
+      throw new UnprocessableEntityException('Choose one week per available failed indicator of this plan.');
+    }
+    if (weekId) seen.add(weekId);
+    result.push({
+      ...previous, ...weekFields(week), weekId: weekId ?? randomUUID(), planId,
+      status: previous?.status ?? 'pending', followUpOfWeekId: null, followUpReason: null,
+      assessmentReasonMissed: previous?.assessmentReasonMissed ?? null,
+      createdAt: previous?.createdAt ?? now, updatedAt: now,
+    });
+  }
+  result.sort((left, right) => left.startDate.localeCompare(right.startDate));
+  if (result.some((week, index) => index > 0 && week.startDate <= result[index - 1]!.endDate)) {
+    throw new UnprocessableEntityException('A plan week cannot overlap another week of the plan.');
+  }
+  return result;
+}
+
+async function requireRemovableWeeks(manager: EntityManager, current: PipWeek[], removed: PipWeek[]): Promise<void> {
+  if (removed.length === 0) return;
+  const ids = new Set(removed.map(({ weekId }) => weekId));
+  const where = { weekId: In([...ids]) };
+  const [updates, assessments] = await Promise.all([
+    manager.getRepository(PipWeekUpdate).find({ where }),
+    manager.getRepository(PipWeekAssessment).find({ where }),
+  ]);
+  if (updates.length || assessments.length || current.some((week) => week.followUpOfWeekId && ids.has(week.followUpOfWeekId))) {
+    throw new UnprocessableEntityException('Weeks with progress, assessments, or follow-ups cannot be removed.');
+  }
+}
+
 /** Planning of a plan (PRD 12, Pip-006 to Pip-008, Pip-011): weeks, coverage, activation. */
 @Injectable()
 export class PipPlanningService {
@@ -89,6 +143,44 @@ export class PipPlanningService {
     private readonly dataSource: DataSource,
   ) {
     this.readers = { users, employees, managers, companies };
+  }
+
+  savePlanning(userId: string, planId: string, body: SavePipPlanningRequestDto): Promise<PipPlan> {
+    return this.change(userId, planId, async ({ manager, plan, actorId }) => {
+      const weeks = manager.getRepository(PipWeek);
+      const current = await weeks.find({ where: { planId }, order: { startDate: 'ASC' } });
+      requireCurrentPlanning(plan, current, body.expected);
+      const sources = manager.getRepository(PipSource);
+      const evidence = await sources.find({ where: { planId } });
+      const proposed = plannedSchedule(planId, current, evidence, body.weeks);
+      const retained = new Set(proposed.map(({ weekId }) => weekId));
+      const removed = current.filter(({ weekId }) => !retained.has(weekId));
+      await requireRemovableWeeks(manager, current, removed);
+
+      if (proposed.length > 0) await weeks.save(proposed);
+      const coverage = new Map(proposed.flatMap((week) => week.sourceId ? [[week.sourceId, week.weekId] as const] : []));
+      const changedSources = evidence.flatMap((source) => {
+        const coveredByWeekId = coverage.get(source.sourceId) ?? null;
+        return source.coveredByWeekId === coveredByWeekId ? [] : [{ ...source, coveredByWeekId }];
+      });
+      if (changedSources.length > 0) await sources.save(changedSources);
+      if (removed.length > 0) await weeks.delete({ planId, weekId: In(removed.map(({ weekId }) => weekId)) });
+      const saved = await manager.getRepository(PipPlan).save({
+        ...plan, title: body.title, enrollmentReason: body.enrollmentReason,
+        state: plan.state === 'awaiting_planning' && proposed.length > 0 ? 'draft' as const : plan.state,
+      });
+      await writeAudit(manager, {
+        entityType: 'pip_plan', entityId: planId, action: 'planning_saved', actorId,
+        beforeJson: { state: plan.state, weeks: current.map(({ weekId, ...week }) => ({ weekId, ...datesOf(week) })) },
+        afterJson: {
+          state: saved.state,
+          titleChanged: plan.title !== saved.title,
+          enrollmentReasonChanged: plan.enrollmentReason !== saved.enrollmentReason,
+          weeks: proposed.map(({ weekId, ...week }) => ({ weekId, ...datesOf(week) })),
+        },
+      });
+      return saved;
+    });
   }
 
   planWeek(userId: string, planId: string, body: PlanWeekRequestDto): Promise<PipWeek> {

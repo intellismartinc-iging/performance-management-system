@@ -220,6 +220,31 @@ One response is allowed while the notice remains open, including after the deadl
 
 The client sends no outcome: the service derives it (Pip-010). With no submitted update the outcome is `missed` and `missedReason` is required; otherwise `met` or `not_met` from `verifiedActual` against the week target and direction. `verifiedActual` is always required, and 0 is a real value: a missing value is never read as zero. The service validates assessor authority, the week end date, and that the week is not assessed yet. A closure sends only `completionNote`: the outcome follows the latest assessed week of each follow-up chain (Pip-011, Pip-012).
 
+### 6.9 PIP list summaries
+
+`GET /pip-plans` returns an array of plans in the caller's existing scope.
+Each row also includes `totalWeeks`, `assessedWeeks`, `periodStart`,
+`periodEnd`, `referralCount`, and `hasWeekAwaitingAssessment`.
+
+Staff can find a selected employee's released KPI evaluations with
+`GET /pip-plans/enrollment-evaluations?employeeId=<guid>`. The endpoint
+returns `{ snapshotId, name }[]`, using the same company and team scope as
+manual enrollment. `POST /pip-plans` returns the created draft, including its ID.
+
+`PUT /pip-plans/:id/planning` saves title, enrollment reason and the complete
+proposed weekly schedule in one transaction for Draft and Awaiting Planning.
+Send `expected` with the state, title, reason and all week IDs and update timestamps
+from the last read. Each proposed entry is `{ weekId, week }`, with a null ID for
+a new week. A stale or locked plan returns 409. Existing assessments, progress and
+follow-up dependencies protect weeks from removal. Active plans add sections through
+the existing `POST /pip-plans/:id/weeks` route. Staff plan detail includes evaluation
+and frozen indicator labels when available.
+
+The dates are YYYY-MM-DD or null when the plan has no weeks. Assessments
+count by week. Referrals count source rows. The awaiting-assessment flag is
+true for an active plan with an unassessed week whose end date is on or before
+today in Manila. Employee-view field redactions apply as before.
+
 ## 7. Pagination and filtering
 
 Suggested query parameters:

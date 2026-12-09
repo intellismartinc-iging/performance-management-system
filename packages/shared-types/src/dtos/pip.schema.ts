@@ -7,6 +7,7 @@ import {
   nonNegativeInputSchema,
   requiredTextSchema,
   storableTextSchema,
+  timestampSchema,
 } from "../common.js";
 import {
   auditEventsRowSchema,
@@ -18,7 +19,10 @@ import {
 } from "../rows/index.js";
 
 /** A failed indicator that opened the plan. An exclusion is `exclusionReason` on it. */
-export const improvementPlanSourceDtoSchema = pipSourcesRowSchema;
+export const improvementPlanSourceDtoSchema = pipSourcesRowSchema.extend({
+  indicatorName: z.string().optional(),
+  evaluationName: z.string().optional(),
+});
 export type ImprovementPlanSourceDto = z.infer<
   typeof improvementPlanSourceDtoSchema
 >;
@@ -46,6 +50,7 @@ export type ImprovementPlanWeekDto = z.infer<
 
 /** `GET /pip-plans/:id` for HR and the manager: weeks in date order. */
 export const improvementPlanDtoSchema = pipPlansRowSchema.extend({
+  linkedEvaluationName: z.string().nullable().optional(),
   sources: z.array(improvementPlanSourceDtoSchema),
   weeks: z.array(improvementPlanWeekDtoSchema),
 });
@@ -74,6 +79,19 @@ export const improvementPlanForSubjectSchema =
   });
 export type ImprovementPlanForSubjectDto = z.infer<
   typeof improvementPlanForSubjectSchema
+>;
+
+export const improvementPlanListItemSchema =
+  improvementPlanSummaryForSubjectSchema.extend({
+    totalWeeks: z.number().int().nonnegative(),
+    assessedWeeks: z.number().int().nonnegative(),
+    periodStart: dateOnlySchema.nullable(),
+    periodEnd: dateOnlySchema.nullable(),
+    referralCount: z.number().int().nonnegative(),
+    hasWeekAwaitingAssessment: z.boolean(),
+  });
+export type ImprovementPlanListItemDto = z.infer<
+  typeof improvementPlanListItemSchema
 >;
 
 export const improvementPlanHistoryDtoSchema = auditEventsRowSchema;
@@ -137,6 +155,33 @@ export const createManualPlanRequestSchema = z.object({
 });
 export type CreateManualPlanRequestDto = z.infer<
   typeof createManualPlanRequestSchema
+>;
+
+export const pipEvaluationOptionSchema = z.object({
+  snapshotId: idSchema,
+  name: z.string(),
+});
+
+export const savePipPlanningRequestSchema = createManualPlanRequestSchema
+  .pick({
+    title: true,
+    enrollmentReason: true,
+  })
+  .extend({
+    expected: z.object({
+      state: z.enum(["awaiting_planning", "draft"]),
+      title: z.string().nullable(),
+      enrollmentReason: z.string().nullable(),
+      weeks: z.array(
+        z.object({ weekId: idSchema, updatedAt: timestampSchema }),
+      ),
+    }),
+    weeks: z.array(
+      z.object({ weekId: idSchema.nullable(), week: planWeekRequestSchema }),
+    ),
+  });
+export type SavePipPlanningRequestDto = z.infer<
+  typeof savePipPlanningRequestSchema
 >;
 
 /** "Exclude Failed Indicator?" The source is in the path: `POST /pip-sources/:id/exclusion`. */

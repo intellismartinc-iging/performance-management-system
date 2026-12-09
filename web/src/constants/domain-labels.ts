@@ -155,6 +155,7 @@ export const PIP_HISTORY_LABELS: Readonly<Record<string, string>> = {
   week_planned: "Week planned",
   follow_up_planned: "Follow-up week planned",
   week_updated: "Week changed",
+  planning_saved: "Planning saved",
   source_excluded: "Indicator excluded",
   source_restored: "Indicator restored",
   referral_reviewed: "Referral reviewed",

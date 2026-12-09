@@ -5,22 +5,19 @@ import { ListingPageTemplate } from "@/components/templates/listing-page-templat
 
 import { PipContent } from "./pip-content";
 
-const title = "PIP";
+const title = "Performance Improvement Plan";
+const description = "Weekly improvement goals, progress and assessments.";
 
 export const metadata: Metadata = { title };
 
-export default function PipPage() {
+export default function PipPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   return (
-    <ListingPageTemplate title={title} description="Performance improvement plans.">
-      <Suspense
-        fallback={
-          <p role="status" className="text-pms-body text-muted-foreground">
-            Loading the plans.
-          </p>
-        }
-      >
-        <PipContent />
-      </Suspense>
-    </ListingPageTemplate>
+    <Suspense fallback={
+      <ListingPageTemplate title={title} description={description}>
+        <p role="status" className="text-pms-body text-muted-foreground">Loading the plans.</p>
+      </ListingPageTemplate>
+    }>
+      <PipContent searchParams={searchParams} />
+    </Suspense>
   );
 }

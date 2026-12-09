@@ -1,6 +1,6 @@
 "use client";
 
-import { Bell, Settings } from "lucide-react";
+import { Settings } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 import { startTransition, useEffect, useState } from "react";
 import { useStore } from "zustand";
@@ -23,6 +23,7 @@ import { signOut } from "@/features/auth/services/sign-out";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { WorkspaceRoleProvider } from "@/hooks/use-workspace-role";
 import { WorkspaceAccountMenu } from "@/layouts/workspace-account-menu";
+import { WorkspaceNotifications } from "@/layouts/workspace-notifications";
 import { WorkspaceSidebar } from "@/layouts/workspace-sidebar";
 import { createWorkspaceStore } from "@/stores/workspace-store";
 import type { WorkspaceRole } from "@/types/role";
@@ -90,32 +91,7 @@ export function WorkspaceLayout({
         <header className="flex min-h-pms-header shrink-0 items-center justify-between gap-2 border-b bg-background px-3">
           <WorkspaceSidebarTrigger />
           <div className="flex items-center justify-end gap-1">
-            <Popover>
-              <PopoverTrigger
-                aria-label="Notifications"
-                render={
-                  <Button
-                    type="button"
-                    variant="plain"
-                    size="icon"
-                    className="min-h-pms-touch min-w-pms-touch"
-                  />
-                }
-              >
-                <Bell aria-hidden="true" className="size-pms-icon-control" />
-              </PopoverTrigger>
-              <PopoverContent
-                align="end"
-                className="max-w-(--available-width) rounded-pms-overlay p-3"
-              >
-                <PopoverTitle className="text-pms-section-title">
-                  Notifications
-                </PopoverTitle>
-                <p className="text-pms-label text-muted-foreground">
-                  Notifications will appear here once connected.
-                </p>
-              </PopoverContent>
-            </Popover>
+            <WorkspaceNotifications canViewCycleAttention={role === "hr" && !isLoading} />
             <Popover>
               <PopoverTrigger
                 aria-label="Settings"

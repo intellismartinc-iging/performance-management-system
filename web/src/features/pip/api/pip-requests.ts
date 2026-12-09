@@ -15,6 +15,14 @@ export function fetchPlan(accessToken: string, planId: string) {
   return getAuthorized(`pip-plans/${planId}`, accessToken);
 }
 
+export function fetchEnrollmentEvaluations(accessToken: string, employeeId: string) {
+  return getAuthorized(`pip-plans/enrollment-evaluations${forEmployee(employeeId)}`, accessToken);
+}
+
+export function putPlanning(accessToken: string, planId: string, body: unknown) {
+  return putAuthorized(`pip-plans/${planId}/planning`, accessToken, body);
+}
+
 export function fetchPlanHistory(accessToken: string, planId: string) {
   return getAuthorized(`pip-plans/${planId}/history`, accessToken);
 }

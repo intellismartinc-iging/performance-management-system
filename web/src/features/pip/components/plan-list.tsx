@@ -20,27 +20,16 @@ const planHref = (plan: Plan) => `/pip/${plan.planId}`;
 
 interface PlanListProps {
   plans: readonly Plan[];
-  /** Names by employee GUID, for staff. Without it the list is the caller's own plans. */
-  names?: ReadonlyMap<string, string>;
 }
 
 /**
  * The plans the caller may read, split into open and closed in the browser: the list is
  * short and unpaged, and the API takes no state filter.
  */
-export function PlanList({ plans, names }: PlanListProps) {
+export function PlanList({ plans }: PlanListProps) {
   const [tab, setTab] = useState<Tab>("open");
   const open = plans.filter((plan) => OPEN.includes(plan.state));
   const closed = plans.filter((plan) => !OPEN.includes(plan.state));
-  const employeeColumn = {
-    id: "employee",
-    heading: "Employee",
-    renderCell: (plan: Plan) => (
-      <Link className={LINK} href={planHref(plan)}>
-        {names?.get(plan.employeeId) ?? "Employee"}
-      </Link>
-    ),
-  };
   return (
     <div className="grid min-w-0 gap-4">
       <ListingTabs
@@ -57,7 +46,7 @@ export function PlanList({ plans, names }: PlanListProps) {
         rows={tab === "open" ? open : closed}
         getRowId={(plan) => plan.planId}
         emptyMessage={tab === "open" ? "No open plans." : "No closed plans."}
-        columns={names ? [employeeColumn, ...PLAN_COLUMNS] : PLAN_COLUMNS}
+        columns={PLAN_COLUMNS}
       />
     </div>
   );

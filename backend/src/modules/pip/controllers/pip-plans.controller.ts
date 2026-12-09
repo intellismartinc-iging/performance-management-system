@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -19,6 +19,7 @@ import {
   createManualPlanRequestSchema,
   fileListQuerySchema,
   planWeekRequestSchema,
+  savePipPlanningRequestSchema,
 } from '@pms/shared-types';
 import { ApiErrorResponseDto } from '../../../common/dtos/api-response.dto.js';
 import { JwtAuthGuard } from '../../../common/guards/jwt-auth.guard.js';
@@ -87,6 +88,20 @@ export class PipPlansController {
   @ApiBadRequestResponse({ description: 'a bad or unknown query key', type: ApiErrorResponseDto })
   list(@Query() query: Record<string, unknown>, @Req() req: AuthedRequest) {
     return this.service.list(req.user.userId, parsed(fileListQuerySchema, query, 'query'));
+  }
+
+  @Get('enrollment-evaluations')
+  @ApiOperation({ summary: 'list released KPI evaluations for an employee the caller may enroll' })
+  @ApiQuery({ name: 'employeeId', required: true })
+  enrollmentEvaluations(@Query('employeeId', ParseGuidPipe) employeeId: string, @Req() req: AuthedRequest) {
+    return this.service.enrollmentEvaluations(req.user.userId, employeeId);
+  }
+
+  @Put(':id/planning')
+  @ApiOperation({ summary: 'save plan details and the pre-activation weekly schedule together' })
+  @ApiConflictResponse({ description: 'the plan changed or is no longer editable', type: ApiErrorResponseDto })
+  savePlanning(@Param('id', ParseGuidPipe) id: string, @Body() body: Record<string, unknown>, @Req() req: AuthedRequest) {
+    return this.planning.savePlanning(req.user.userId, id, parsed(savePipPlanningRequestSchema, body, 'body'));
   }
 
   @Get(':id')

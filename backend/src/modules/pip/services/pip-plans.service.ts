@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { CreateManualPlanRequestDto } from '@pms/shared-types';
+import type { CreateManualPlanRequestDto, ImprovementPlanListItemDto } from '@pms/shared-types';
 import { DataSource, In, type EntityManager, type Repository } from 'typeorm';
 import { writeAudit } from '../../../common/audit/write-audit.js';
 import { AuditEvent } from '../../../common/entities/audit-event.entity.js';
@@ -22,6 +22,8 @@ import { scopeOf, type ScopeReaders } from '../../202-files/services/file-scope.
 import { accessOf, PLAN_NOT_FOUND, type PlanAccess as Access } from './pip-access.js';
 import { dayOf } from '../../review-cycles/services/cycle-facts.js';
 
+const isReleasedKpi = (snapshot: EvaluationSnapshot) => Boolean(snapshot.releasedAt) && snapshot.goalsComponentScore != null;
+
 const OWN_PLAN = 'You cannot enroll yourself in a plan. Ask HR or another manager.';
 
 /** A plan as its employee reads it: no company and no author. */
@@ -33,6 +35,10 @@ export interface PlanWeekDetail extends PipWeek {
   update: PipWeekUpdate | null;
   assessment: PipWeekAssessment | AssessmentForSubject | null;
 }
+
+type PlanMetrics = Pick<ImprovementPlanListItemDto,
+  'totalWeeks' | 'assessedWeeks' | 'periodStart' | 'periodEnd' | 'referralCount' | 'hasWeekAwaitingAssessment'>;
+type PlanListRow = (PipPlan | PlanForSubject) & PlanMetrics;
 
 export type PlanDetail = (PipPlan | PlanForSubject) & { sources: PipSource[]; weeks: PlanWeekDetail[] };
 
@@ -78,15 +84,59 @@ export class PipPlansService {
     this.readers = { users, employees, managers, companies };
   }
 
-  async list(userId: string, filter: { employeeId?: string }): Promise<(PipPlan | PlanForSubject)[]> {
+  async list(userId: string, filter: { employeeId?: string }): Promise<PlanListRow[]> {
     const scope = await scopeOf(this.readers, userId);
     const where = { company: scope.company, ...(filter.employeeId ? { employeeId: filter.employeeId } : {}) };
     const rows = await this.plans.find({ where, order: { createdAt: 'DESC' } });
-    return rows.flatMap((plan) => {
+    const visible = rows.flatMap((plan) => {
       const access = accessOf(scope, plan);
       if (access === null) return [];
       return [access === 'staff' ? plan : forSubject(plan)];
     });
+    if (visible.length === 0) return [];
+
+    const planIds = visible.map(({ planId }) => planId);
+    const [{ weeks, assessed }, sources] = await Promise.all([
+      this.listWeeks(planIds),
+      this.sources.find({ where: { planId: In(planIds) }, select: { planId: true } }),
+    ]);
+    const today = dayOf(new Date());
+    const weeksByPlan = new Map<string, PipWeek[]>();
+    for (const week of weeks) {
+      const planned = weeksByPlan.get(week.planId);
+      if (planned) planned.push(week);
+      else weeksByPlan.set(week.planId, [week]);
+    }
+    const referralsByPlan = new Map<string, number>();
+    for (const { planId } of sources) {
+      referralsByPlan.set(planId, (referralsByPlan.get(planId) ?? 0) + 1);
+    }
+    return visible.map((plan) => {
+      const planned = weeksByPlan.get(plan.planId) ?? [];
+      return {
+        ...plan,
+        totalWeeks: planned.length,
+        assessedWeeks: planned.filter((week) => assessed.has(week.weekId)).length,
+        periodStart: planned.at(0)?.startDate ?? null,
+        periodEnd: planned.at(-1)?.endDate ?? null,
+        referralCount: referralsByPlan.get(plan.planId) ?? 0,
+        hasWeekAwaitingAssessment: plan.state === 'active'
+          && planned.some((week) => week.endDate <= today && !assessed.has(week.weekId)),
+      };
+    });
+  }
+
+  private async listWeeks(planIds: string[]) {
+    const weeks = await this.weeks.find({
+      where: { planId: In(planIds) },
+      select: { planId: true, weekId: true, startDate: true, endDate: true },
+      order: { startDate: 'ASC' },
+    });
+    const assessments = weeks.length === 0 ? [] : await this.assessments.find({
+      where: { weekId: In(weeks.map((week) => week.weekId)) },
+      select: { weekId: true },
+    });
+    return { weeks, assessed: new Set(assessments.map((assessment) => assessment.weekId)) };
   }
 
   async get(userId: string, planId: string): Promise<PlanDetail> {
@@ -97,9 +147,10 @@ export class PipPlansService {
     const updates = weekIds.length ? await this.updates.find({ where: { weekId: In(weekIds) } }) : [];
     const assessments = weekIds.length ? await this.assessments.find({ where: { weekId: In(weekIds) } }) : [];
     const today = dayOf(new Date());
+    const evidence = access === 'staff' ? await this.withSourceNames(plan, sources) : { sources };
     return {
       ...(access === 'staff' ? plan : forSubject(plan)),
-      sources,
+      ...evidence,
       weeks: weeks.map((week) => ({
         ...week,
         status: statusOn(today, week),
@@ -109,22 +160,85 @@ export class PipPlansService {
     };
   }
 
+  private async withSourceNames(plan: PipPlan, sources: PipSource[]) {
+    if (sources.length === 0 && !plan.linkedEvaluationSnapshotId) return { sources };
+    return this.dataSource.transaction(async (manager) => {
+      const snapshots = manager.getRepository(EvaluationSnapshot);
+      const linked = plan.linkedEvaluationSnapshotId
+        ? await snapshots.findOne({ where: { snapshotId: plan.linkedEvaluationSnapshotId } }) : null;
+      const cycleIds = [...sources.map(({ cycleId }) => cycleId), ...(linked ? [linked.cycleId] : [])];
+      const cycles = await manager.getRepository(Cycle).find({
+        where: { cycleId: In(cycleIds), company: plan.company },
+        select: { cycleId: true, name: true },
+      });
+      const names = new Map(cycles.map(({ cycleId, name }) => [cycleId, name]));
+      const participants = await manager.getRepository(CycleParticipant).find({
+        where: { employeeId: plan.employeeId, cycleId: In(cycles.map(({ cycleId }) => cycleId)) },
+      });
+      const results = await snapshots.find({
+        where: { participantId: In(participants.map(({ participantId }) => participantId)) },
+      });
+      const goals = new Map(results.filter(isReleasedKpi).map(({ cycleId, evidenceJson }) => [cycleId, evidenceJson?.goals?.indicators]));
+      const linkedEvaluationName = linked?.releasedAt && participants.some(({ participantId, cycleId }) =>
+        participantId === linked.participantId && cycleId === linked.cycleId) ? names.get(linked.cycleId) ?? null : null;
+      return {
+        sources: sources.map((source) => ({
+          ...source,
+          evaluationName: names.get(source.cycleId),
+          indicatorName: goals.get(source.cycleId)?.find(({ indicatorId }) => indicatorId === source.indicatorId)?.name,
+        })),
+        linkedEvaluationName,
+      };
+    });
+  }
+
   async history(userId: string, planId: string): Promise<AuditEvent[]> {
     const { access } = await this.readable(userId, planId);
     if (access !== 'staff') throw new ForbiddenException('Only HR and the manager of the employee read the history of a plan.');
     return this.events.find({ where: { entityType: 'pip_plan', entityId: planId }, order: { occurredAt: 'ASC' } });
   }
 
-  async create(userId: string, body: CreateManualPlanRequestDto): Promise<PipPlan> {
+  async enrollmentEvaluations(userId: string, employeeId: string): Promise<{ snapshotId: string; name: string }[]> {
+    const { company } = await this.enrollmentScope(userId, employeeId);
+    return this.dataSource.transaction(async (manager) => {
+      await this.requireActiveEmployee(manager, company, employeeId);
+      const participants = await manager.getRepository(CycleParticipant).find({ where: { employeeId } });
+      if (participants.length === 0) return [];
+      const snapshots = await manager.getRepository(EvaluationSnapshot).find({
+        where: { participantId: In(participants.map(({ participantId }) => participantId)) },
+        order: { releasedAt: 'DESC' },
+      });
+      const matchingParticipants = new Map(participants.map(({ participantId, cycleId }) => [participantId, cycleId]));
+      const released = snapshots.filter((snapshot) => isReleasedKpi(snapshot)
+        && matchingParticipants.get(snapshot.participantId) === snapshot.cycleId);
+      if (released.length === 0) return [];
+      const cycles = await manager.getRepository(Cycle).find({
+        where: { cycleId: In(released.map(({ cycleId }) => cycleId)), company },
+      });
+      const names = new Map(cycles.map(({ cycleId, name }) => [cycleId, name]));
+      return released.flatMap(({ snapshotId, cycleId }) => {
+        const name = names.get(cycleId);
+        return name === undefined ? [] : [{ snapshotId, name }];
+      });
+    });
+  }
+
+  private async enrollmentScope(userId: string, employeeId: string) {
     const scope = await scopeOf(this.readers, userId);
     const actorId = scope.actorId;
     if (actorId === null || (!scope.isAdmin && scope.team.size === 0)) {
       throw new ForbiddenException('Only HR and managers with an employee record enroll a plan.');
     }
-    if (body.employeeId === actorId) throw new ForbiddenException(OWN_PLAN);
-    if (!scope.isAdmin && !scope.team.has(body.employeeId)) {
+    if (employeeId === actorId) throw new ForbiddenException(OWN_PLAN);
+    if (!scope.isAdmin && !scope.team.has(employeeId)) {
       throw new UnprocessableEntityException('Choose an active employee of your team.');
     }
+    return { company: scope.company, actorId };
+  }
+
+  async create(userId: string, body: CreateManualPlanRequestDto): Promise<PipPlan> {
+    const scope = await this.enrollmentScope(userId, body.employeeId);
+    const { actorId } = scope;
     return this.dataSource.transaction(async (manager) => {
       await this.requireActiveEmployee(manager, scope.company, body.employeeId);
       if (body.linkedEvaluationSnapshotId) {
@@ -178,7 +292,7 @@ export class PipPlansService {
   private async requireReleasedResult(manager: EntityManager, company: string, employeeId: string, snapshotId: string): Promise<void> {
     const refused = new UnprocessableEntityException('Choose a released result of this employee.');
     const snapshot = await manager.getRepository(EvaluationSnapshot).findOne({ where: { snapshotId } });
-    if (!snapshot?.releasedAt) throw refused;
+    if (!snapshot || !isReleasedKpi(snapshot)) throw refused;
     const participant = await manager
       .getRepository(CycleParticipant)
       .findOne({ where: { participantId: snapshot.participantId, cycleId: snapshot.cycleId } });

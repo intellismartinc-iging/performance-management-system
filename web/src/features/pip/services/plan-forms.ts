@@ -59,8 +59,8 @@ function errorsOf(issues: readonly { path: PropertyKey[]; message: string }[], b
 /** The last day of a week that starts on `startDate`, or null with no start yet. */
 export const weekEndOf = (startDate: string) => (startDate === "" ? null : addDays(startDate, 6));
 
-export function enrollRequestOf(draft: EnrollDraft): Checked<CreateManualPlanRequestDto> {
-  const parsed = createManualPlanRequestSchema.safeParse({ ...draft, linkedEvaluationSnapshotId: null });
+export function enrollRequestOf(draft: EnrollDraft, linkedEvaluationSnapshotId: string | null = null): Checked<CreateManualPlanRequestDto> {
+  const parsed = createManualPlanRequestSchema.safeParse({ ...draft, linkedEvaluationSnapshotId });
   if (parsed.success) return { body: parsed.data };
   return { errors: errorsOf(parsed.error.issues, draft.employeeId === "" ? { employeeId: "Choose an employee." } : {}) };
 }

@@ -1,7 +1,7 @@
 import { ConflictException, ForbiddenException, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import type { PlanWeekRequestDto } from '@pms/shared-types';
+import type { PlanWeekRequestDto, SavePipPlanningRequestDto } from '@pms/shared-types';
 import { DataSource } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditEvent } from '../../../common/entities/audit-event.entity.js';
@@ -14,6 +14,8 @@ import { table } from '../../review-cycles/testing/memory-table-spec.js';
 import { PipPlan } from '../entities/pip-plan.entity.js';
 import { PipSource } from '../entities/pip-source.entity.js';
 import { PipWeek } from '../entities/pip-week.entity.js';
+import { PipWeekUpdate } from '../entities/pip-week-update.entity.js';
+import { PipWeekAssessment } from '../entities/pip-week-assessment.entity.js';
 import { PipPlanningService } from './pip-planning.service.js';
 
 const guid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;
@@ -162,6 +164,17 @@ describe('PipPlanningService', () => {
         ]),
       ],
     ]);
+    tables.set(PipWeekUpdate, table('updateId', []));
+    tables.set(PipWeekAssessment, table('assessmentId', []));
+    const weekTable = tables.get(PipWeek)!;
+    Object.assign(weekTable, {
+      delete: vi.fn(async ({ planId, weekId }: { planId: string; weekId: { value: string[] } }) => {
+        for (const id of weekId.value) {
+          const index = weekTable.rows.findIndex((week) => week.planId === planId && week.weekId === id);
+          if (index >= 0) weekTable.rows.splice(index, 1);
+        }
+      }),
+    });
     const auditTable = tables.get(AuditEvent) as ReturnType<typeof table>;
     dataSource.transaction.mockReset().mockImplementation(async (run: (manager: unknown) => unknown) =>
       run({
@@ -187,6 +200,64 @@ describe('PipPlanningService', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('saves a complete draft and rejects overlapping changes before writing', async () => {
+    const request: SavePipPlanningRequestDto = {
+      title: 'Updated plan',
+      enrollmentReason: 'Support release quality.',
+      expected: { state: 'draft', title: null, enrollmentReason: null, weeks: [] },
+      weeks: [{ weekId: null, week: weekBody('2026-12-01') }, { weekId: null, week: weekBody('2026-12-06') }],
+    };
+    await expect(service.savePlanning('hr', P_EMPTY, { ...request, weeks: [...request.weeks] })).rejects.toThrow(/overlap/i);
+    expect(row(PipPlan, 'planId', P_EMPTY)?.title).toBeNull();
+    expect(rows(PipWeek).filter((item) => item.planId === P_EMPTY)).toHaveLength(0);
+
+    await service.savePlanning('hr', P_EMPTY, { ...request, weeks: request.weeks.slice(0, 1) });
+    expect(row(PipPlan, 'planId', P_EMPTY)?.title).toBe('Updated plan');
+    expect(rows(PipWeek).filter((item) => item.planId === P_EMPTY)).toHaveLength(1);
+    await expect(service.savePlanning('hr', P_EMPTY, { ...request, weeks: [] })).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it('removes a draft week and clears its indicator coverage', async () => {
+    const timestamp = new Date('2026-12-01T00:00:00Z');
+    for (const current of rows(PipWeek)) {
+      if (current.planId === P_DRAFT) current.updatedAt = timestamp;
+    }
+    const request: SavePipPlanningRequestDto = {
+      title: 'Draft', enrollmentReason: 'Reason',
+      expected: {
+        state: 'draft', title: null, enrollmentReason: null,
+        weeks: [W1, W2].map((weekId) => ({ weekId, updatedAt: timestamp.toISOString() })),
+      },
+      weeks: [{ weekId: W2, week: weekBody('2026-12-21') }],
+    };
+    await expect(service.savePlanning('employee', P_DRAFT, request)).rejects.toBeInstanceOf(NotFoundException);
+    await expect(service.savePlanning('employee', P_ACTIVE, request)).rejects.toBeInstanceOf(ForbiddenException);
+    await expect(service.savePlanning('hr', P_ACTIVE, request)).rejects.toBeInstanceOf(ConflictException);
+    await service.savePlanning('manager', P_DRAFT, request);
+    expect(row(PipWeek, 'weekId', W1)).toBeUndefined();
+    expect(row(PipWeek, 'weekId', W2)?.planId).toBe(P_DRAFT);
+    expect(row(PipSource, 'sourceId', S_COVERED)?.coveredByWeekId).toBeNull();
+  });
+
+  it('rejects removal of a week with recorded progress and preserves its source coverage', async () => {
+    const timestamp = new Date('2026-12-01T00:00:00Z');
+    for (const current of rows(PipWeek)) {
+      if (current.planId === P_DRAFT) current.updatedAt = timestamp;
+    }
+    rows(PipWeekUpdate).push({ updateId: guid(380), weekId: W1 });
+    await expect(service.savePlanning('hr', P_DRAFT, {
+      title: 'Draft', enrollmentReason: 'Reason',
+      expected: {
+        state: 'draft', title: null, enrollmentReason: null,
+        weeks: [W1, W2].map((weekId) => ({ weekId, updatedAt: timestamp.toISOString() })),
+      },
+      weeks: [{ weekId: W2, week: weekBody('2026-12-21') }],
+    })).rejects.toThrow(/cannot be removed/i);
+    expect(row(PipWeek, 'weekId', W1)).toBeDefined();
+    expect(row(PipSource, 'sourceId', S_COVERED)?.coveredByWeekId).toBe(W1);
+    expect(row(PipPlan, 'planId', P_DRAFT)?.title).toBeNull();
   });
 
   describe('planWeek', () => {

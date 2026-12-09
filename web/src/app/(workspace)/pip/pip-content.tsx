@@ -1,48 +1,72 @@
+import { idSchema } from "@pms/shared-types";
+import { PlusIcon } from "lucide-react";
+import Link from "next/link";
+
+import { ListingPageTemplate } from "@/components/templates/listing-page-template";
 import { getCurrentUser } from "@/features/auth/services/current-user";
-import { EnrollPlanForm } from "@/features/pip/components/enroll-plan-form";
+import { buttonVariants } from "@/components/ui/button";
 import { PipNotice } from "@/features/pip/components/pip-notice";
 import { PlanList } from "@/features/pip/components/plan-list";
-import { enrollPlan } from "@/features/pip/services/pip-actions";
+import { PlanViewDialog } from "@/features/pip/components/plan-view-dialog";
+import { StaffPlanList } from "@/features/pip/components/staff-plan-list";
 import { getPlans, getScopedEmployees } from "@/features/pip/services/pip-reader";
 
-/**
- * The body of PIP. An employee reads their own plans; HR and managers read the plans of their
- * scope, named from the masterlist that the API scopes the same way, and enroll from it.
- */
-export async function PipContent() {
-  const [user, plans] = await Promise.all([getCurrentUser(), getPlans()]);
-  if (plans.kind !== "ok") return <PipNotice kind={plans.kind} />;
+import { PlanContent } from "./[plan-id]/plan-content";
+
+interface PipContentProps {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export async function PipContent({ searchParams }: PipContentProps = {}) {
+  const [user, plans, params] = await Promise.all([getCurrentUser(), getPlans(), searchParams]);
+  const title = "Performance Improvement Plan";
+  const description = "Weekly improvement goals, progress and assessments.";
+
+  if (plans.kind !== "ok") return (
+    <ListingPageTemplate title={title} description={description}><PipNotice kind={plans.kind} /></ListingPageTemplate>
+  );
 
   if (user?.role !== "ADMIN" && user?.role !== "MANAGER") {
     return (
-      <section className="grid min-w-0 gap-4" aria-labelledby="my-plans">
-        <h2 id="my-plans" className="text-pms-section-title">
-          My Plans
-        </h2>
-        <PlanList plans={plans.data} />
-      </section>
+      <ListingPageTemplate title={title} description={description}>
+        <section className="grid min-w-0 gap-4" aria-labelledby="my-plans">
+          <h2 id="my-plans" className="text-pms-section-title">My Plans</h2>
+          <PlanList plans={plans.data} />
+        </section>
+      </ListingPageTemplate>
     );
   }
 
-  // A manager with no team gets 403 here: the list still shows, with no names and no enrollment.
   const employees = await getScopedEmployees();
   const people = employees.kind === "ok" ? employees.data : [];
-  const names = new Map(people.map((person) => [person.employeeId, `${person.firstName} ${person.lastName}`]));
-  // The API refuses an inactive employee and the caller's own plan: the form does not offer them.
-  const enrollable = people
-    .filter((person) => person.status === "active" && person.code !== user.employeeCode)
-    .map((person) => ({ employeeId: person.employeeId, name: `${person.firstName} ${person.lastName}` }));
+  const nameOf = (person: (typeof people)[number]) => `${person.firstName} ${person.lastName}`;
+  const names = new Map(people.map((person) => [person.employeeId, nameOf(person)]));
+  const canEnroll = people.some((person) => person.status === "active" && person.code !== user.employeeCode);
+  const query = new URLSearchParams();
+  for (const [key, values] of Object.entries(params ?? {})) {
+    if (key === "plan" || values === undefined) continue;
+    for (const value of Array.isArray(values) ? values : [values]) query.append(key, value);
+  }
+  const listHref = query.size ? "/pip?" + query : "/pip";
+  const selected = idSchema.safeParse(params?.plan);
+
   return (
-    <div className="grid min-w-0 gap-pms-section">
-      <PlanList plans={plans.data} names={names} />
-      {enrollable.length > 0 && (
-        <section className="grid gap-4 rounded-pms-card border border-border bg-card p-4" aria-labelledby="enroll-employee">
-          <h2 id="enroll-employee" className="text-pms-section-title">
-            Enroll an Employee
-          </h2>
-          <EnrollPlanForm employees={enrollable} onEnroll={enrollPlan} />
-        </section>
-      )}
-    </div>
+    <ListingPageTemplate title={title} description={description} actions={canEnroll
+      ? <Link href="/pip/enroll" prefetch={false} className={buttonVariants({ className: "min-h-pms-touch" })}>
+          <PlusIcon aria-hidden="true" /> Manual Enrollment
+        </Link>
+      : undefined}>
+      <StaffPlanList plans={plans.data} names={names} listHref={listHref} />
+      {selected.success
+        ? await PlanContent({
+            params: Promise.resolve({ "plan-id": selected.data }),
+            dialog: { closeHref: listHref, people },
+          })
+        : params?.plan !== undefined && (
+          <PlanViewDialog title="Plan unavailable" closeHref={listHref}>
+            <p className="text-pms-body">This plan could not be found.</p>
+          </PlanViewDialog>
+        )}
+    </ListingPageTemplate>
   );
 }

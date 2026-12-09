@@ -3,6 +3,9 @@
 import type { ExcludeIndicatorRequestDto, ImprovementPlanSourceDto, PipStatus } from "@pms/shared-types";
 import { useState, useTransition } from "react";
 
+import { StatusBadge } from "@/components/atoms/status-badge";
+import { DataTable } from "@/components/organisms/data-table";
+import { TableCard } from "@/components/molecules/table-card";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { Button } from "@/components/ui/button";
@@ -12,11 +15,13 @@ import { indicatorName } from "@/features/pip/services/plan-title";
 
 type Source = Pick<
   ImprovementPlanSourceDto,
-  "sourceId" | "frozenActual" | "frozenTarget" | "unit" | "coveredByWeekId" | "exclusionReason" | "isReferralReviewed"
+  "sourceId" | "frozenActual" | "frozenTarget" | "unit" | "coveredByWeekId" | "exclusionReason" | "isReferralReviewed" | "indicatorName" | "evaluationName"
 >;
 
 interface PlanningPanelProps {
   state: PipStatus;
+  inDialog?: boolean;
+  inPlanning?: boolean;
   sources: readonly Source[];
   onActivate: () => Promise<PipActionResult>;
   onExclude: (sourceId: string, body: ExcludeIndicatorRequestDto) => Promise<PipActionResult>;
@@ -30,7 +35,7 @@ const PLANNING: readonly PipStatus[] = ["awaiting_planning", "draft"];
  * Staff planning of a plan (Pip-006 to Pip-008): coverage of each failed indicator, and the start
  * of the plan. The API checks every rule again and names each blocker.
  */
-export function PlanningPanel({ state, sources, onActivate, onExclude, onRestore, onReview }: PlanningPanelProps) {
+export function PlanningPanel({ state, inDialog = false, inPlanning = false, sources, onActivate, onExclude, onRestore, onReview }: PlanningPanelProps) {
   const [result, setResult] = useState<PipActionResult | null>(null);
   const [isStarting, setIsStarting] = useState(false);
   const [excluding, setExcluding] = useState<{ sourceId: string; name: string } | null>(null);
@@ -44,13 +49,61 @@ export function PlanningPanel({ state, sources, onActivate, onExclude, onRestore
     });
   }
 
+  function sourceActions(source: Source, name: string) {
+    return (
+      <div className="flex flex-wrap gap-2">
+        {!source.coveredByWeekId && !source.exclusionReason && (
+          <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Exclude ${name}`} onClick={() => setExcluding({ sourceId: source.sourceId, name })}>
+            Exclude
+          </Button>
+        )}
+        {source.exclusionReason && (
+          <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Restore ${name}`} onClick={() => run(() => onRestore(source.sourceId))}>
+            Restore
+          </Button>
+        )}
+        {!source.isReferralReviewed && (source.coveredByWeekId || source.exclusionReason) && (
+          <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Mark ${name} Reviewed`} onClick={() => run(() => onReview(source.sourceId))}>
+            Mark Reviewed
+          </Button>
+        )}
+      </div>
+    );
+  }
+
+  const showCoverage = inDialog || inPlanning;
   return (
     <section className="grid gap-4 rounded-pms-card border border-border bg-card p-4" aria-labelledby="plan-planning">
       <h3 id="plan-planning" className="text-pms-section-title">
-        Planning
+        {showCoverage ? "Failed KPI Coverage" : "Planning"}
       </h3>
       <ResultAlert result={result} />
-      {sources.length > 0 && (
+      {showCoverage ? (
+        <>
+          <p className="text-pms-label text-muted-foreground">
+            Map each failed indicator to a weekly section or record a reason for excluding it.
+          </p>
+          <TableCard>
+            <DataTable
+              caption="Failed KPI Coverage"
+              rows={sources.map((source, index) => ({ source, name: source.indicatorName ?? indicatorName(index) }))}
+              getRowId={({ source }) => source.sourceId}
+              emptyMessage="No failed indicators."
+              columns={[
+                { id: "indicator", heading: "Failed Indicator", renderCell: ({ name }) => name },
+                ...(inPlanning ? [{ id: "evaluation", heading: "Evaluation", renderCell: ({ source }: { source: Source }) => source.evaluationName ?? "Not recorded" }] : []),
+                { id: "coverage", heading: "Coverage", renderCell: ({ source }) => (
+                  <StatusBadge
+                    label={source.exclusionReason ? "Excluded" : source.coveredByWeekId ? "Covered" : "Unaddressed"}
+                    tone={source.coveredByWeekId ? "complete" : "neutral"}
+                  />
+                ) },
+                { id: "action", heading: "Action", renderCell: ({ source, name }) => sourceActions(source, name) },
+              ]}
+            />
+          </TableCard>
+        </>
+      ) : sources.length > 0 && (
         <ul className="grid gap-2">
           {sources.map((source, index) => {
             const name = indicatorName(index);
@@ -59,29 +112,13 @@ export function PlanningPanel({ state, sources, onActivate, onExclude, onRestore
                 <p className="text-pms-table">
                   {name}: actual {source.frozenActual ?? "not recorded"}, target {source.frozenTarget ?? "not recorded"} {source.unit ?? ""}
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {!source.coveredByWeekId && !source.exclusionReason && (
-                    <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Exclude ${name}`} onClick={() => setExcluding({ sourceId: source.sourceId, name })}>
-                      Exclude
-                    </Button>
-                  )}
-                  {source.exclusionReason && (
-                    <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Restore ${name}`} onClick={() => run(() => onRestore(source.sourceId))}>
-                      Restore
-                    </Button>
-                  )}
-                  {!source.isReferralReviewed && (source.coveredByWeekId || source.exclusionReason) && (
-                    <Button variant="outline" className="min-h-pms-touch" disabled={isPending} aria-label={`Mark ${name} Reviewed`} onClick={() => run(() => onReview(source.sourceId))}>
-                      Mark Reviewed
-                    </Button>
-                  )}
-                </div>
+                {sourceActions(source, name)}
               </li>
             );
           })}
         </ul>
       )}
-      {PLANNING.includes(state) && (
+      {!showCoverage && PLANNING.includes(state) && (
         <div>
           <Button className="min-h-pms-touch" disabled={isPending} onClick={() => setIsStarting(true)}>
             Start Plan

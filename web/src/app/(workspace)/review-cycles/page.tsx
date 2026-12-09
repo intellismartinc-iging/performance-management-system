@@ -1,10 +1,8 @@
 import type { Metadata } from "next";
-import { Suspense, type ReactNode } from "react";
+import { Suspense } from "react";
 
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
 import { PINNED_STACK_CLASS } from "@/constants/pinned-layout";
-import { CycleAttention } from "@/features/review-cycles/components/cycle-attention";
-import { getCycleAttention } from "@/features/review-cycles/services/attention-reader";
 import { ReviewCycleSavedNotice } from "@/features/review-cycles/components/review-cycle-saved-notice";
 import { ReviewCyclesContent } from "@/features/review-cycles/components/review-cycles-content";
 import { ReviewCyclesTable } from "@/features/review-cycles/components/review-cycles-table";
@@ -18,22 +16,15 @@ interface ReviewCyclesPageProps {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
-async function ReviewCycles({ searchParams, lead }: ReviewCyclesPageProps & { lead: ReactNode }) {
+async function ReviewCycles({ searchParams }: ReviewCyclesPageProps) {
   const [result, params] = await Promise.all([getReviewCycles(), searchParams]);
 
   return (
     <div className={`grid min-w-0 gap-4 ${PINNED_STACK_CLASS}`}>
       <ReviewCycleSavedNotice saved={params.saved} />
-      <ReviewCyclesContent result={result} lead={lead} />
+      <ReviewCyclesContent result={result} />
     </div>
   );
-}
-
-async function Attention() {
-  const result = await getCycleAttention();
-  // A caller who may not read the register gets its notice there: one is enough.
-  if (result.kind === "forbidden" || result.kind === "signed_out") return null;
-  return <CycleAttention items={result.kind === "ok" ? result.data : null} />;
 }
 
 export default function ReviewCyclesPage({ searchParams }: ReviewCyclesPageProps) {
@@ -49,15 +40,7 @@ export default function ReviewCyclesPage({ searchParams }: ReviewCyclesPageProps
       }
     >
       <Suspense fallback={<ReviewCyclesTable rows={[]} isLoading />}>
-        <ReviewCycles
-          searchParams={searchParams}
-          // The key: the register puts this beside its own children, and it reaches the client unchecked.
-          lead={
-            <Suspense key="attention" fallback={null}>
-              <Attention />
-            </Suspense>
-          }
-        />
+        <ReviewCycles searchParams={searchParams} />
       </Suspense>
     </ListingPageTemplate>
   );
