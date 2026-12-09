@@ -7,15 +7,19 @@ import {
   createManualPlanRequestSchema,
   excludeIndicatorRequestSchema,
   idSchema,
+  pipEvaluationOptionSchema,
+  savePipPlanningRequestSchema,
   planWeekProgressRequestSchema,
   planWeekRequestSchema,
   returnPlanWeekRequestSchema,
 } from "@pms/shared-types";
-import { refresh } from "next/cache";
+import { refresh, revalidatePath } from "next/cache";
 import type { ZodType } from "zod";
 
 import {
   deleteSourceExclusion,
+  fetchEnrollmentEvaluations,
+  putPlanning,
   postPipAction,
   postPlan,
   postPlanWeek,
@@ -23,6 +27,8 @@ import {
   putWeekProgress,
 } from "@/features/pip/api/pip-requests";
 import { sendForRefusal, type Refusal, type RequestWords } from "@/services/api-send";
+import { readApi } from "@/services/api-read";
+import { z } from "zod";
 import type { FormActionResult } from "@/types/form-action";
 
 /** A form result, and the reasons a plan cannot start or close, one line each. */
@@ -80,11 +86,34 @@ async function sendBody<Body>(input: unknown, schema: ZodType<Body>, build: (bod
   return send(build(body.data));
 }
 
-export async function enrollPlan(input: unknown): Promise<PipActionResult> {
-  return sendBody(input, createManualPlanRequestSchema, (body) => ({
-    request: (accessToken) => postPlan(accessToken, body),
-    couldNot: "The plan could not be created. Try again.",
-    okStatus: 201,
+export async function enrollPlan(input: unknown): Promise<PipActionResult & { planId?: string; created?: true }> {
+  const body = createManualPlanRequestSchema.safeParse(input);
+  if (!body.success) return failed("Check what you entered and try again.");
+  let responseBody: unknown;
+  const refusal = await sendForRefusal(async (token) => {
+    const response = await postPlan(token, body.data);
+    responseBody = response?.data;
+    return response;
+  }, words("The plan could not be created. Try again.", 201));
+  if (refusal) return toResult(refusal, false);
+  revalidatePath("/pip");
+  const created = z.object({ planId: idSchema }).safeParse(responseBody);
+  if (!created.success) return { ...failed("The plan was created, but its link was unavailable. Find it in the PIP register."), created: true };
+  return { ...TAKEN, planId: created.data.planId };
+}
+
+export async function getEnrollmentEvaluations(employeeId: string) {
+  const id = checkedId(employeeId);
+  if (!id) return { kind: "not_found" } as const;
+  return readApi((token) => fetchEnrollmentEvaluations(token, id), pipEvaluationOptionSchema.array());
+}
+
+export async function savePlanning(planId: string, input: unknown): Promise<PipActionResult> {
+  const id = checkedId(planId);
+  if (!id) return failed(NOT_FOUND);
+  return sendBody(input, savePipPlanningRequestSchema, (body) => ({
+    request: (accessToken) => putPlanning(accessToken, id, body),
+    couldNot: "The planning changes could not be saved. Try again.",
   }));
 }
 

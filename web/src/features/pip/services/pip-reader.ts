@@ -5,12 +5,12 @@ import {
   improvementPlanDtoSchema,
   improvementPlanForSubjectSchema,
   improvementPlanHistoryDtoSchema,
-  improvementPlanSummaryForSubjectSchema,
+  improvementPlanListItemSchema,
   nteEmployeeSummarySchema,
   type ImprovementPlanDto,
   type ImprovementPlanForSubjectDto,
   type ImprovementPlanHistoryDto,
-  type ImprovementPlanSummaryForSubjectDto,
+  type ImprovementPlanListItemDto,
   type NteEmployeeSummaryDto,
 } from "@pms/shared-types";
 import { z } from "zod";
@@ -25,7 +25,7 @@ const isGuid = (value: string) => idSchema.safeParse(value).success;
  * The list mixes two shapes: staff rows, and the caller's own plan without its company and author.
  * The list shows neither field, so every row is read as the smaller shape.
  */
-export const planListSchema = improvementPlanSummaryForSubjectSchema.array();
+export const planListSchema = improvementPlanListItemSchema.array();
 
 /** One plan and the side the caller reads it from. The API decides: it sends the company to staff only. */
 export type PlanView =
@@ -48,7 +48,7 @@ export const planViewSchema: z.ZodType<PlanView> = z.unknown().transform((body, 
   return z.NEVER;
 });
 
-export function getPlans(): Promise<ApiReadResult<ImprovementPlanSummaryForSubjectDto[]>> {
+export function getPlans(): Promise<ApiReadResult<ImprovementPlanListItemDto[]>> {
   return readApi((accessToken) => fetchPlans(accessToken), planListSchema);
 }
 

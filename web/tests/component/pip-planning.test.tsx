@@ -4,14 +4,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { EnrollPlanForm } from "@/features/pip/components/enroll-plan-form";
 import { PlanningPanel } from "@/features/pip/components/planning-panel";
-import { WeekForm } from "@/features/pip/components/week-form";
+import { AddWeekPageForm } from "@/features/pip/components/add-week-page-form";
+import type { ImprovementPlanDto } from "@pms/shared-types";
 
 const guid = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
 const TAKEN = { message: null, fieldErrors: {}, blockers: [] };
-const onSave = vi.fn();
+
+const { enroll, replace, evaluations, planWeek } = vi.hoisted(() => ({ enroll: vi.fn(), replace: vi.fn(), evaluations: vi.fn(), planWeek: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+vi.mock("@/features/pip/services/pip-actions", () => ({ enrollPlan: enroll, getEnrollmentEvaluations: evaluations, planWeek }));
 
 beforeEach(() => {
-  onSave.mockReset().mockResolvedValue(TAKEN);
+  planWeek.mockReset().mockResolvedValue(TAKEN);
+  enroll.mockReset().mockResolvedValue({ ...TAKEN, planId: guid(251) });
+  evaluations.mockReset().mockResolvedValue({ kind: "ok", data: [{ snapshotId: guid(171), name: "Annual Review" }] });
+  replace.mockClear();
 });
 
 async function choose(user: ReturnType<typeof userEvent.setup>, label: RegExp, option: string) {
@@ -27,71 +34,88 @@ describe("EnrollPlanForm", () => {
 
   it("enrolls the chosen employee with a title and a reason", async () => {
     const user = userEvent.setup();
-    render(<EnrollPlanForm employees={employees} onEnroll={onSave} />);
+    render(<EnrollPlanForm employees={employees} />);
 
     await choose(user, /^Employee/, "Ben Cruz");
-    await user.type(screen.getByRole("textbox", { name: /^Title/ }), "Release quality plan");
-    await user.type(screen.getByRole("textbox", { name: /^Reason for Enrollment/ }), "Defects reached production twice.");
-    await user.click(screen.getByRole("button", { name: "Enroll Employee" }));
+    await user.type(screen.getByRole("textbox", { name: /^Plan Title/ }), "Release quality plan");
+    await user.type(screen.getByRole("textbox", { name: /^Enrollment Reason/ }), "Defects reached production twice.");
+    await choose(user, /^Source KPI Evaluation/, "Annual Review");
+    await user.click(screen.getByRole("button", { name: "Enroll and Plan" }));
 
-    expect(onSave).toHaveBeenCalledWith({
+    expect(enroll).toHaveBeenCalledWith({
       employeeId: guid(28),
       title: "Release quality plan",
       enrollmentReason: "Defects reached production twice.",
-      linkedEvaluationSnapshotId: null,
+      linkedEvaluationSnapshotId: guid(171),
     });
+    expect(replace).toHaveBeenCalledExactlyOnceWith(`/pip/${guid(251)}/planning`);
   });
 
   it("names every missing field and sends nothing", async () => {
-    render(<EnrollPlanForm employees={employees} onEnroll={onSave} />);
-    await userEvent.setup().click(screen.getByRole("button", { name: "Enroll Employee" }));
+    render(<EnrollPlanForm employees={employees} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Enroll and Plan" }));
 
     expect(await screen.findByText("Choose an employee.")).toBeVisible();
     expect(screen.getAllByText("This field is required.")).toHaveLength(2);
-    expect(onSave).not.toHaveBeenCalled();
+    expect(enroll).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
   });
 });
 
-describe("WeekForm", () => {
+describe("AddWeekPageForm", () => {
+  const source: ImprovementPlanDto["sources"][number] = {
+    sourceId: guid(261), planId: guid(251), cycleId: guid(141), indicatorId: guid(62),
+    frozenActual: 3, frozenTarget: 2, direction: "lower_is_better", unit: "defect", score: 2,
+    matrixCriteriaJson: null, coveredByWeekId: null, exclusionReason: null, isReferralReviewed: true,
+  };
+  const week: ImprovementPlanDto["weeks"][number] = {
+    weekId: guid(271), planId: guid(251), sourceId: source.sourceId, focus: "Earlier checklist",
+    goalDescription: "Add a gate.", actions: null, support: null, targetValue: 1, unit: "defect",
+    direction: "lower_is_better", startDate: "2026-11-23", endDate: "2026-11-29", status: "completed",
+    followUpOfWeekId: null, followUpReason: null, assessmentReasonMissed: null,
+    createdAt: "2026-11-23T00:00:00Z", updatedAt: "2026-11-30T00:00:00Z", update: null, assessment: null,
+  };
+  const props = { employee: "Ana Cruz", backHref: "/pip", plan: { planId: guid(251), weeks: [], sources: [source] } };
   async function fill(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(screen.getByRole("textbox", { name: /^Focus/ }), "Defect leakage");
-    await user.type(screen.getByRole("textbox", { name: /^Goal/ }), "Add a smoke test gate.");
+    await user.type(screen.getByRole("textbox", { name: /^Section Title/ }), "Defect leakage");
+    await user.type(screen.getByRole("textbox", { name: /^Improvement Goal/ }), "Add a smoke test gate.");
     await user.type(screen.getByRole("spinbutton", { name: /^Target/ }), "0");
-    await user.type(screen.getByRole("textbox", { name: /^Unit/ }), "defect");
+    await user.type(screen.getByRole("textbox", { name: /^Measurement Unit/ }), "defect");
     await choose(user, /^Direction/, "Lower is better");
-    await user.type(screen.getByLabelText(/^Start Date/), "2026-12-07");
+    await user.type(screen.getByLabelText(/^Week Start/), "2026-12-07");
   }
 
   it("ends the week six days after its start, and sends a target of 0 as a value", async () => {
     const user = userEvent.setup();
-    render(<WeekForm sources={[]} onSave={onSave} />);
+    render(<AddWeekPageForm {...props} />);
     await fill(user);
 
-    expect(screen.getByText("Ends on Dec 13, 2026")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Plan Week" }));
+    expect(screen.getByLabelText("Week Ending")).toHaveValue("2026-12-13");
+    await choose(user, /^Focus Indicator/, "Indicator 1");
+    await user.click(screen.getByRole("button", { name: "Add Weekly Section" }));
 
-    expect(onSave).toHaveBeenCalledWith(
-      expect.objectContaining({ startDate: "2026-12-07", endDate: "2026-12-13", targetValue: 0, direction: "lower_is_better", sourceId: null }),
+    expect(planWeek).toHaveBeenCalledWith(guid(251),
+      expect.objectContaining({ startDate: "2026-12-07", endDate: "2026-12-13", targetValue: 0, direction: "lower_is_better", sourceId: source.sourceId }),
     );
   });
 
   it("asks for the reason of a follow-up week", async () => {
     const user = userEvent.setup();
-    render(<WeekForm sources={[]} followUpOf={{ weekId: guid(271), sourceId: guid(261) }} onSave={onSave} />);
+    render(<AddWeekPageForm {...props} plan={{ ...props.plan, sources: [], weeks: [week] }} />);
     await fill(user);
-    await user.click(screen.getByRole("button", { name: "Add Follow-up Week" }));
+    await user.click(screen.getByRole("button", { name: "Add Weekly Section" }));
 
     expect(await screen.findByText("Explain why this follow-up week is needed.")).toBeVisible();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(planWeek).not.toHaveBeenCalled();
   });
 
   it("names a missing target instead of sending zero", async () => {
     const user = userEvent.setup();
-    render(<WeekForm sources={[]} onSave={onSave} />);
-    await user.click(screen.getByRole("button", { name: "Plan Week" }));
+    render(<AddWeekPageForm {...props} />);
+    await user.click(screen.getByRole("button", { name: "Add Weekly Section" }));
 
     expect(await screen.findByText("Enter a target.")).toBeVisible();
-    expect(onSave).not.toHaveBeenCalled();
+    expect(planWeek).not.toHaveBeenCalled();
   });
 });
 

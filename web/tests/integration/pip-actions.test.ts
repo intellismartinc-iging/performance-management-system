@@ -5,7 +5,8 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: "token" }) }),
 }));
 const refresh = vi.fn();
-vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+const revalidatePath = vi.fn();
+vi.mock("next/cache", () => ({ refresh: () => refresh(), revalidatePath: (path: string) => revalidatePath(path) }));
 vi.mock("@/api/api-url", () => ({ getApiUrl: (path: string) => `http://api.test/${path}` }));
 
 /** Answers like axios: a status that `validateStatus` refuses throws, as a real request does. */
@@ -62,22 +63,24 @@ const week = {
 
 beforeEach(() => {
   refresh.mockReset();
+  revalidatePath.mockReset();
   answer.mockReset();
   sent.mockReset();
 });
 
 describe("the PIP planning actions", () => {
-  it("take the 201 of a new plan and of a new week as a success, and read the page again", async () => {
+  it("returns the created plan ID and refreshes after adding a week", async () => {
     answer.mockReturnValue({ status: 201, data: { planId: guid(251) } });
     expect(await enrollPlan({ employeeId: guid(27), title: "Quality plan", enrollmentReason: "Below target.", linkedEvaluationSnapshotId: null })).toEqual(
-      TAKEN,
+      { ...TAKEN, planId: guid(251) },
     );
     expect(await planWeek(guid(251), week)).toEqual(TAKEN);
     expect(sent.mock.calls.map(([method, url]) => `${method} ${url}`)).toEqual([
       "POST http://api.test/pip-plans",
       `POST http://api.test/pip-plans/${guid(251)}/weeks`,
     ]);
-    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith("/pip");
   });
 
   it("send each change to its route, answered 200", async () => {

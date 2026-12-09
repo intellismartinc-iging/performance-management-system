@@ -14,8 +14,8 @@ import { planVersion } from "@/features/pip/services/plan-version";
  * What staff decide on a plan (Pip-009 to Pip-012): return a submitted update, assess a week from
  * its last day, and close or cancel the plan. `today` is the date in Manila; the API checks it again.
  */
-export function staffOutcomes(plan: ImprovementPlanDto, today: string): { panel: ReactNode; weekActions: (week: Week) => ReactNode } {
-  const panel = (
+export function staffOutcomes(plan: ImprovementPlanDto, today: string, inDialog = false): { panel: ReactNode; weekActions: (week: Week) => ReactNode } {
+  const panel = !inDialog && (
     <OutcomePanel key={planVersion(plan)} state={plan.state} onClose={closePlan.bind(null, plan.planId)} onCancel={cancelPlan.bind(null, plan.planId)} />
   );
 

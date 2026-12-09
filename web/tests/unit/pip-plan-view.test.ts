@@ -58,8 +58,12 @@ const week = {
 
 describe("the PIP reader", () => {
   it("reads a list that mixes staff rows and the caller's own plan", () => {
-    const parsed = planListSchema.safeParse([staffRow, subjectRow]);
+    const metrics = { totalWeeks: 1, assessedWeeks: 1, periodStart: "2026-11-04",
+      periodEnd: "2026-11-10", referralCount: 0, hasWeekAwaitingAssessment: false };
+    const parsed = planListSchema.safeParse([{ ...staffRow, ...metrics }, { ...subjectRow, ...metrics }]);
     expect(parsed.success).toBe(true);
+    expect(parsed.data?.[0]).toMatchObject(metrics);
+    expect(parsed.data?.[0]).not.toHaveProperty("createdBy");
     expect(parsed.data?.map((row) => row.planId)).toEqual([guid(251), guid(251)]);
   });
 
