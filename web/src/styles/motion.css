@@ -9,6 +9,8 @@
 @theme {
   --ease-pms-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-pms-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* A value that steps behind a tooltip: soft enough to stay readable. */
+  --blur-pms-soft: 2px;
 }
 
 /*
@@ -32,5 +34,55 @@
 
   @media (prefers-reduced-motion: reduce) {
     animation-duration: 1ms;
+  }
+}
+
+/*
+ * The data draw of a dashboard: the numbers count from 0 and the progress bars grow, together with
+ * the charts (`constants/motion.ts` holds the same duration). One signature moment for a screen.
+ */
+:root {
+  --pms-motion-data: 600ms;
+}
+
+/* Registered, so the browser steps it through whole numbers instead of jumping. */
+@property --pms-count {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes pms-count-up {
+  from {
+    --pms-count: 0;
+  }
+}
+
+@utility count-up {
+  --pms-count: var(--pms-count-to);
+  counter-reset: pms-count var(--pms-count);
+  animation: pms-count-up var(--pms-motion-data) var(--ease-pms-enter);
+
+  &::after {
+    content: counter(pms-count) attr(data-suffix);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes pms-bar-grow {
+  from {
+    scale: 0 1;
+  }
+}
+
+@utility bar-grow {
+  transform-origin: left;
+  animation: pms-bar-grow var(--pms-motion-data) var(--ease-pms-enter);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
 }
