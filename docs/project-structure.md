@@ -110,6 +110,8 @@ backend/
 │       │       ├── authed-user.types.ts
 │       │       └── employee-status.enum.ts
 │       │
+│       ├── dashboard/                  # GET /dashboards/me, read only: controllers/, services/ (service, facts, counts, actions)
+│       │
 │       ├── kpi-goals/
 │       │   ├── kpi-goals.module.ts
 │       │   ├── controllers/
@@ -326,7 +328,7 @@ web/
 │   │   │   └── login/page.tsx
 │   │   └── (workspace)/                     # Signed-in pages
 │   │       ├── layout.tsx
-│   │       ├── page.tsx
+│   │       ├── (dashboard)/page.tsx          # The URL is /. With dashboard-content.tsx and its own loading.tsx
 │   │       ├── loading.tsx
 │   │       ├── error.tsx
 │   │       ├── not-found.tsx
