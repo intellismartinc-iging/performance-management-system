@@ -1,7 +1,5 @@
-import type { ReviewTone } from "@/constants/review-tones";
-
+/** One bar or slice. Its word and color come from the `ChartConfig` entry of the same key. */
 export interface ChartDatum {
-  label: string;
+  key: string;
   value: number;
-  tone: ReviewTone;
 }

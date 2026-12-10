@@ -498,6 +498,7 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | `--pms-motion-tooltip` | `150ms` | Tooltips |
 | `--pms-motion-disclosure` | `240ms` | Accordions, expanding rows |
 | `--pms-motion-overlay` | `400ms` | Dialogs and sheets |
+| `--pms-motion-data` | `600ms` | The data draw of a dashboard: count-up, charts, progress bars |
 | `--ease-pms-enter` | `cubic-bezier(0.22, 1, 0.36, 1)` | Things entering |
 | `--ease-pms-exit` | `cubic-bezier(0.4, 0, 1, 1)` | Things leaving |
 
@@ -506,6 +507,28 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 - Animate `transform` and `opacity`. Do not animate layout.
 - The 404 illustration animates by itself (a designer file) and is shown as an image so its own animation runs.
 - The theme provider does not disable transitions on change, because that would stop the knob from sliding.
+
+### Dashboard data motion (2026-12-10)
+
+| Rule | Value |
+| --- | --- |
+| One signature | The numbers count from 0 (`CountUp`, utility `count-up`, CSS alone), the charts draw, and the progress bars grow (`bar-grow`) together, over `--pms-motion-data`. `constants/motion.ts` holds the same number for Recharts. Reduced motion shows the end state at once (Recharts reads the setting itself) |
+| Coming back | Next keeps a left page alive, which would keep a drawn chart: `useRedrawKey` mounts the chart anew, so it draws again like the numbers. Seen in the browser on 2026-12-10 with the pane on screen |
+| Card hover | `constants/card-motion.ts`, over `--pms-motion-tooltip`: a ring in `--primary` and `shadow-pms-float`. Nothing moves and no dashboard card is a link (the user, 2026-12-10) |
+| Chart colors | The existing review tones; Not Started takes `--pms-divider`, about 1.3 to 1 on a light panel, so its word and count carry the meaning. The colors of the design images wait for the designer |
+| Bar names | Set on the axis (`--muted-foreground`): `ui/chart.tsx` styles a class that Recharts 3 no longer puts on a tick |
+
+### Dashboard layout (2026-12-10)
+
+| Rule | Value |
+| --- | --- |
+| Boxes | `features/dashboard/components/dashboard-layout.ts`: four cards (1, 2, or 4 columns), three panels (1, 2 from `md`, 3 from `xl`), two lists (2 from `lg`). The page and its skeleton import the same classes |
+| Filter | One period select (This Month, This Quarter, This Year, Custom Range). The design images also show department and cycle selects: removed at the user's request |
+| Empty | Every card and panel stays on screen. A card shows 0; a panel says why it is empty (`PanelEmpty`); a failed read shows `DashboardNotice` and no zero |
+| Active chart part | The slice, legend row, bar column, or bar number under the pointer: a slice grows 6 px and a bar 6 px wider, the others fade to 40%, and its row or number takes `--muted`. A hovered slice shows its tooltip in the top corner, and the share in the middle softens (`blur-pms-soft`, 2 px): it never disappears (the designer, 2026-12-10). The drawing is memoized: Recharts rebuilds and redraws when `Bar` or `Pie` renders anew |
+| Height | The page fills the content box. Only the chart row stretches; both work lists keep the room of three rows (`min-h-64`), so the page and its skeleton match whatever the data holds |
+| Deadline pill | The `active` review tone |
+| Entrance | One for the whole board: fade and 8 px rise over `--pms-motion-disclosure`, off for reduced motion |
 
 ### Loading states (2026-12-02)
 

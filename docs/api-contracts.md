@@ -245,6 +245,23 @@ count by week. Referrals count source rows. The awaiting-assessment flag is
 true for an active plan with an unassessed week whose end date is on or before
 today in Manila. Employee-view field redactions apply as before.
 
+### 6.10 Role dashboard
+
+`GET /dashboards/me?from=YYYY-MM-DD&to=YYYY-MM-DD` returns the dashboard of the
+signed-in account. Both days are required, `from` must not be after `to`, and an
+unknown key is a 400. The account decides the company, the person, the team, and
+the `view` (`hr`, `manager`, or `employee`): no request field does. An account with
+no company gets 403, and a person with no employee GUID gets zeros.
+
+The body holds `metrics` (four cards), `goalStatus`, `reviewStatus`, `progress`
+(departments, team plan states, or own parts), `nextActions` and `deadlines`
+(three at most each). The period limits the cards and charts to cycles whose
+window touches it; the two work lists ignore it. A finished cycle outside the period
+is not read at all, and a manager or employee reads only their own work and team. A manager and HR receive the
+name and code of the person an action is about. An employee receives no name.
+No evaluator name and no score is sent. The schema is `dashboardDtoSchema` in
+`@pms/shared-types`.
+
 ## 7. Pagination and filtering
 
 Suggested query parameters:
