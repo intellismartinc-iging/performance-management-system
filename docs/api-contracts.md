@@ -276,6 +276,32 @@ name and code of the person an action is about. An employee receives no name.
 No evaluator name and no score is sent. The schema is `dashboardDtoSchema` in
 `@pms/shared-types`.
 
+### 6.11 Reports
+
+`GET /reports/options` returns the choices of the filter dialogs. `GET /reports/{reportId}` returns one
+report as a table. The ids are `evaluation-summary`, `kpi-achievement`, `goal-progress`,
+`cycle-completion`, `behavioral-assessment`, `accomplishment-verification`, `improvement-plans`,
+`notices-to-explain`, `journal-coaching`, and `performance-trends`; any other is a 404. Every report
+takes `from`, `to`, and `asOf` (YYYY-MM-DD, `from` not after `to`) and the filters of that report
+only; an unknown key is a 400. Only an HR administrator (the company) and a manager (the current
+team) read reports; other roles get 403. The company comes from the account.
+
+The answer holds `columns`, `rows`, `summary`, the applied `filters` in words, and `isOverLimit`
+(more than 2,000 rows send none). The schemas are `reportQuerySchema(reportId)`, `reportTableSchema`,
+and `reportOptionsSchema` in `@pms/shared-types`.
+
+The web server makes the files from that answer: `GET /reports/{reportId}/pdf` and
+`GET /reports/{reportId}/csv`, both `Cache-Control: no-store`.
+
+### 6.12 KPI goal template description
+
+Create and update of a KPI goal template require `description` (1 to 2000 characters). A saved draft
+with an empty description must get one at its next save.
+
+The template tree (`GET /kpi-goals/{templateId}`) and the accomplishment detail return `sortOrder`
+(integer or null) on each indicator, and list the indicators in that order. The request does not send
+it: the position in the `indicators` array decides.
+
 ## 7. Pagination and filtering
 
 Suggested query parameters:

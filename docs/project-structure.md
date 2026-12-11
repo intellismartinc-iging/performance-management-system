@@ -116,6 +116,8 @@ backend/
 │       │
 │       ├── dashboard/                  # GET /dashboards/me, read only: controllers/, services/ (service, facts, counts, actions)
 │       │
+│       ├── reports/                    # GET /reports/*, read only: controllers/, services/ (service, reader, kit, reports/ one file each)
+│       │
 │       ├── kpi-goals/
 │       │   ├── kpi-goals.module.ts
 │       │   ├── controllers/
@@ -382,14 +384,18 @@ web/
 │   │   │   ├── api/                         # accomplishment-requests.ts (server only)
 │   │   │   ├── components/                  # accomplishment-record.tsx (one report) with its summary, values, history, indicator table, indicator criteria and card, reporting form, and verification panel; accomplishments-list.tsx, accomplishments-table.tsx, goals-notice.tsx
 │   │   │   └── services/                    # accomplishment-reader.ts, accomplishment-response.ts, actuals-request.ts, target-result.ts, kpi-template-label.ts
+│   │   ├── reports/
+│   │   │   ├── api/                         # report-requests.ts (server only)
+│   │   │   ├── components/                  # report-catalog.tsx, report-filter-dialog.tsx, report-viewer-dialog.tsx, report-pdf-viewer.tsx, loading and notice pieces
+│   │   │   └── services/                    # report-query.ts, report-reader.ts, report-pdf.ts, report-download.ts, and small formatters
 │   │   ├── review-cycles/
 │   │   │   ├── api/                         # review-cycle-requests.ts (server only)
 │   │   │   ├── components/                  # The create wizard (cycle-wizard, details, participants, templates, stages), review-cycles-table.tsx and review-cycles-content.tsx (the register), reviews-content.tsx, review-list.tsx, reviews-table.tsx, and review-list-notice.tsx (All Reviews), review-summary.tsx and review-template-card.tsx (one review), cycle-details.tsx with cycle-overview.tsx, cycle-participants-tab.tsx, cycle-progress-tab.tsx, extend-deadlines-dialog.tsx, anonymous-stages.tsx, cycle-results-tab.tsx, results-table.tsx, result-details.tsx, and review-assessment-header.tsx
 │   │   │   └── services/                    # review-cycle-reader.ts, cycle-draft.ts, cycle-changes.ts, cycle-components.ts, result-reader.ts, result-words.ts, cycle-progress.ts, status-filter.ts, launch-confirmation.ts, manage-review-cycle.ts, save-review-cycle.ts, review-list-params.ts, review-response.ts
 │   │   └── review-templates/
 │   │       ├── api/                         # goal-template-requests.ts (server only)
-│   │       ├── components/                  # kpi-goal-template-editor.tsx, indicator-matrix-editor.tsx, goal-template-* (list, listing, details, create, edit, notices), behavioral-template-editor.tsx (not routed)
-│   │       └── services/                    # create-goal-template.ts, manage-goal-template.ts, goal-template-reader.ts, goal-template-selection.ts, goal-template-editor-state.ts, goal-template-format.ts, indicator-matrix.ts, template-requests.ts
+│   │       ├── components/                  # kpi-goal-template-editor.tsx, kpi-scoring-criteria.tsx, matrix-reference.tsx, goal-template-* (list, listing, details, create, edit, notices), behavioral-template-editor.tsx (not routed)
+│   │       └── services/                    # create-goal-template.ts, manage-goal-template.ts, goal-template-reader.ts, goal-template-selection.ts, goal-template-editor-state.ts, goal-template-format.ts, indicator-matrix.ts, scoring-tiers.ts, template-requests.ts
 │   │
 │   ├── layouts/                             # auth-layout.tsx, workspace-layout.tsx, workspace-account-menu.tsx, workspace-clock.tsx
 │   ├── constants/                           # auth-visual.ts, brand-logo.ts, domain-labels.ts, goal-template-path.ts, review-tones.ts, workspace-config.ts, workspace-navigation.ts
