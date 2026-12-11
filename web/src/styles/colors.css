@@ -130,6 +130,14 @@
   --pms-journal-observation-surface: #f5edff;
   --pms-journal-observation-ink: #7a2fc0;
 
+  /* The PDF viewer of the reports, as the design draws it (2026-12-11). The same in both themes. */
+  --pms-pdf-toolbar: #323639;
+  --pms-pdf-field: #191b1c;
+  --pms-pdf-stage: #525659;
+  --pms-pdf-text: #ffffff;
+  --pms-pdf-rule: #6b7075;
+  --pms-pdf-focus: #a9d4ff;
+
   /*
    * Derived: the theme switch. Track and knob colors, and the sun and moon.
    */
