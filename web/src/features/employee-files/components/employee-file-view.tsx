@@ -5,10 +5,11 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { ListingTabs } from "@/components/molecules/listing-tabs";
 import { PageHeader } from "@/components/molecules/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { BackLink } from "@/features/employee-files/components/back-link";
+import { FILES_BACK_LABEL } from "@/features/employee-files/components/files-page-frame";
 import { EmployeeFileSummary } from "@/features/employee-files/components/employee-file-summary";
 import { JournalEntryList } from "@/features/employee-files/components/journal-entry-list";
 import { NoticeRegister } from "@/features/employee-files/components/notice-register";
@@ -36,7 +37,7 @@ export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts
 
   return (
     <div className="grid min-w-0 gap-4">
-      <BackLink href="/202-files" />
+      <BackLink href="/202-files" label={FILES_BACK_LABEL} />
       <PageHeader
         title={EMPLOYEE_FILE_TITLE}
         description="Confidential performance and compliance records."

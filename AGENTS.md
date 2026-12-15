@@ -162,7 +162,7 @@ export type CycleStatus = z.infer<typeof cycleStatusSchema>;
 ## Boundaries
 
 - Do not edit `packages/shared-types/src/rows/`. Run `generate`.
-- Do not edit the designer palette (`--base-*`, `--status-*`, `--attendance-*`, `--calendar-*`) in `web/src/styles/colors.css`.
+- Do not edit the designer palette (`--base-*`, `--status-*`) in `web/src/styles/colors.css`.
 - Keep local agent tooling separate from tracked project rules.
 - Do not commit `.env*` except `.env.example`, or any secret.
 - Edit the files the user names, the tests for them, and the handoff that this file requires. Ownership is by module, not by workspace: both developers work across `web`, `backend`, and `packages/*`, and each owns the modules they build. Change a module that the other developer owns only when the task names it, and list the change in the handoff so its owner can review it.

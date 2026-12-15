@@ -52,6 +52,18 @@ describe("ResultsTable, list and export (PRD 9.9)", () => {
     return (blobs[0] as Blob).text();
   }
 
+  // One row, as the other lists: the search at the start, the filters and the export at the end.
+  it("puts Export Results at the end of the toolbar, after the filters, in the same row", () => {
+    render(<ResultsTable caption="Results" rows={ROWS} context="cycle" emptyMessage="None." />);
+    const exportButton = screen.getByRole("button", { name: "Export Results" });
+    const filters = screen.getAllByRole("combobox").slice(0, 2);
+
+    expect(filters.map((filter) => filter.textContent?.replace("▼", ""))).toEqual(["All Review Cycles", "All Departments"]);
+    expect(exportButton.parentElement).toContainElement(filters[1]!);
+    expect(exportButton.parentElement!.lastElementChild).toBe(exportButton);
+    expect(exportButton.parentElement!.parentElement).toContainElement(screen.getByRole("searchbox"));
+  });
+
   it("pages the rows, and exports every row that matches, not only the page", async () => {
     render(<ResultsTable caption="Results" rows={ROWS} context="cycle" emptyMessage="None." />);
 

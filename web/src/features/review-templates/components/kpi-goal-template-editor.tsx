@@ -1,15 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeftIcon } from "lucide-react";
 import { arrayMove } from "@dnd-kit/sortable";
 
 import {
   ErrorSummary,
   type ErrorSummaryItem,
 } from "@/components/molecules/error-summary";
+import { BackLink } from "@/components/molecules/back-link";
 import { PageHeader } from "@/components/molecules/page-header";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
 import { KpiBasicInformation } from "@/features/review-templates/components/kpi-basic-information";
@@ -179,21 +178,18 @@ export function KpiGoalTemplateEditor({
 
   return (
     // The header stays in place and the form scrolls under it, as in the behavioral builder.
-    <div className="grid w-full min-w-0 content-start pinned:flex pinned:h-full pinned:flex-col">
+    <div className="fade-reveal grid w-full min-w-0 content-start pinned:flex pinned:h-full pinned:flex-col">
       <div data-slot="record-header" className="grid min-w-0 gap-1 border-b border-border px-pms-gutter pt-4 pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link
+          <BackLink
             href={backHref}
-            className="inline-flex min-h-pms-touch w-fit items-center gap-1 rounded-pms-control text-pms-label text-primary"
+            label={status && !readOnly ? "Back to Template Details" : "Back to KPI Goal Templates"}
             onClick={(event) => {
               if (!isDirty) return;
               event.preventDefault();
               setIsLeaving(true);
             }}
-          >
-            <ChevronLeftIcon aria-hidden="true" className="size-4" />
-            {status && !readOnly ? "Back to Template Details" : "Back to KPI Goal Templates"}
-          </Link>
+          />
           {statusLine}
         </div>
         <PageHeader

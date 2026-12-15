@@ -2,9 +2,9 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ChevronLeftIcon } from "lucide-react";
 import type { BehavioralTemplateTreeResponseDto, TemplateVersionDto } from "@pms/shared-types";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { PageHeader } from "@/components/molecules/page-header";
@@ -71,16 +71,10 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: 
   return (
     // As in the design: the header takes the width of the page and stays in place, and the cards
     // scroll in a column under it, as on the listing pages.
-    <div className="grid w-full min-w-0 gap-10 px-pms-gutter py-6 pinned:flex pinned:h-full pinned:flex-col pinned:gap-4 pinned:pb-0">
+    <div className="fade-reveal grid w-full min-w-0 gap-10 px-pms-gutter py-6 pinned:flex pinned:h-full pinned:flex-col pinned:gap-4 pinned:pb-0">
       <div data-slot="record-header" className="flex min-w-0 flex-wrap items-center justify-between gap-4">
         <div className="grid min-w-0 gap-1">
-          <Link
-            href={BEHAVIORAL_TEMPLATE_PATH}
-            className="inline-flex min-h-pms-touch w-fit items-center gap-1 rounded-pms-control text-pms-label text-primary"
-          >
-            <ChevronLeftIcon aria-hidden="true" className="size-4" />
-            Back to Behavioral Assessment Templates
-          </Link>
+          <BackLink href={BEHAVIORAL_TEMPLATE_PATH} label="Back to Behavioral Assessment Templates" />
           <PageHeader
             title="Behavioral Assessment Template Details"
             description={

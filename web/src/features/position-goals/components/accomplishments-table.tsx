@@ -77,7 +77,7 @@ export function AccomplishmentsTable({ caption, rows, emptyMessage, namesEmploye
         renderCell: (row) => (
           <div className="grid justify-items-start gap-1">
             <StatusBadge label={ACCOMPLISHMENT_STATUS_LABELS[row.status]} tone={ACCOMPLISHMENT_STATUS_TONES[row.status]} />
-            {row.canDecide && <StatusBadge label="Waiting for you" tone="alert" />}
+            {row.canDecide && <StatusBadge label="Waiting for you" tone="active" />}
           </div>
         ),
       },

@@ -92,20 +92,40 @@ describe("DonutChart", () => {
   const slices = (container: HTMLElement) => [...container.querySelectorAll(".recharts-pie-sector path")];
   const row = (name: string) => within(screen.getByRole("list")).getByText(name).closest("li")!;
 
+  // The slice of zero draws no path, so it is left out.
+  const groups = (container: HTMLElement) => [...container.querySelectorAll<SVGGElement>('[data-slot="slice"]')].filter((group) => group.querySelector("path"));
+  const lifts = (container: HTMLElement) => groups(container).map((group) => group.querySelector<SVGGElement>('[data-slot="slice-lift"]')!);
+
   it("makes the slice of a hovered legend row active, and fades the others", () => {
     const { container } = draw();
-    const before = slices(container).map((slice) => slice.getAttribute("d"));
 
     fireEvent.pointerEnter(row("Completed"));
 
     expect(row("Completed")).toHaveAttribute("data-active", "true");
-    expect(slices(container).map((slice) => slice.getAttribute("fill-opacity"))).toEqual(["0.4", "1"]);
-    expect(slices(container)[1].getAttribute("d")).not.toBe(before[1]);
+    expect(groups(container).map((group) => group.style.opacity)).toEqual(["0.4", "1"]);
+    expect(lifts(container).map((lift) => lift.style.transform)).toEqual(["scale(1)", expect.stringMatching(/^scale\(1\.\d+\)$/)]);
 
     fireEvent.pointerLeave(row("Completed"));
 
     expect(row("Completed")).not.toHaveAttribute("data-active");
-    expect(slices(container).map((slice) => slice.getAttribute("d"))).toEqual(before);
+    expect(groups(container).map((group) => group.style.opacity)).toEqual(["1", "1"]);
+    expect(lifts(container).map((lift) => lift.style.transform)).toEqual(["scale(1)", "scale(1)"]);
+  });
+
+  // The slice itself stays as it is, so its inner edge never leaves the pointer; a copy behind it grows.
+  it("grows a slice with a transition that reduced motion turns off, and keeps the slice itself in place", () => {
+    const { container } = draw();
+    const paths = () => slices(container).map((slice) => slice.getAttribute("d"));
+    const before = paths();
+
+    fireEvent.pointerEnter(row("Completed"));
+
+    expect(paths()).toEqual(before);
+    for (const lift of lifts(container)) {
+      expect(lift).toHaveClass("transition-transform", "duration-(--pms-motion-disclosure)", "motion-reduce:transition-none");
+      expect(lift.parentElement!.querySelectorAll(":scope > path")).toHaveLength(1);
+    }
+    for (const group of groups(container)) expect(group).toHaveClass("transition-opacity", "motion-reduce:transition-none");
   });
 
   it("marks the legend row of a hovered slice", () => {
@@ -116,12 +136,59 @@ describe("DonutChart", () => {
     expect(row("Submitted")).toHaveAttribute("data-active", "true");
   });
 
-  it("pins its tooltip to the corner, so it never covers the share in the middle", () => {
+  const hoverFirstSlice = (container: HTMLElement) => fireEvent.mouseEnter(container.querySelectorAll(".recharts-pie-sector")[0]);
+  const tooltip = (container: HTMLElement) => container.querySelector<HTMLElement>(".recharts-tooltip-wrapper")!;
+  const moveTo = (clientX: number, clientY: number) => fireEvent.mouseMove(screen.getByRole("img", { name: "Review status" }), { clientX, clientY });
+
+  // The card clips at the edge of the figure, so the tooltip stops there. Here the figure is 320 by 200, and the tooltip 128 by 26.
+  it("lets its tooltip follow the pointer, right of it and below, and keeps it inside the figure", () => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(128);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(26);
     const { container } = draw();
+    hoverFirstSlice(container);
 
-    fireEvent.mouseEnter(container.querySelectorAll(".recharts-pie-sector")[0]);
+    moveTo(40, 30);
+    expect(tooltip(container).style.transform).toBe("translate(50px, 40px)");
 
-    expect(container.querySelector<HTMLElement>(".recharts-tooltip-wrapper")?.style.transform).toMatch(/^translate\(0px(, 0px)?\)$/);
+    // The right edge: 320 - 128.
+    moveTo(300, 120);
+    expect(tooltip(container).style.transform).toBe("translate(192px, 130px)");
+
+    // The bottom edge: 200 - 26.
+    moveTo(100, 190);
+    expect(tooltip(container).style.transform).toBe("translate(110px, 174px)");
+  });
+
+  // It never goes to the left of the pointer: there the card would cut it, on the left half of a narrow ring.
+  it("never flips to the left of the pointer", () => {
+    const { container } = draw();
+    hoverFirstSlice(container);
+
+    moveTo(300, 120);
+
+    expect(tooltip(container).firstElementChild).not.toHaveClass("-translate-x-full");
+    expect(tooltip(container).firstElementChild?.className).not.toContain("translate-x");
+  });
+
+  it("does not draw the ring again while the pointer moves", () => {
+    const { container } = draw();
+    hoverFirstSlice(container);
+    const drawn = pieProps.length;
+
+    moveTo(40, 30);
+    moveTo(90, 60);
+
+    expect(pieProps).toHaveLength(drawn);
+  });
+
+  // The middle covers the whole box and sits later in the page than the chart, so it painted over the tooltip: its blurred
+  // word lay on the words of the tooltip. The middle comes first, and the chart with its tooltip is drawn over it.
+  it("draws the tooltip over the middle, not under it", () => {
+    const { container } = draw();
+    const middle = container.querySelector('[data-slot="chart-center"]')!;
+    const chart = container.querySelector('[data-slot="chart"]')!;
+
+    expect(middle.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("blurs the middle under the tooltip while a slice is under the pointer, and never removes it", () => {

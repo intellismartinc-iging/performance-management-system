@@ -1,11 +1,11 @@
 /* Borders separate resting surfaces. Shadows identify floating layers. */
 :root {
-  --pms-canvas: #f8fafc;
+  --pms-canvas: var(--base-surface-variant);
   --pms-panel: var(--pms-surface);
   --pms-floating: var(--pms-surface);
-  --pms-divider: #dbe2ea;
+  --pms-divider: var(--base-outline-variant);
   --pms-control-border: #778699;
-  --pms-focus: #205b99;
+  --pms-focus: var(--base-primary);
   --pms-scrim: rgb(15 23 42 / 50%);
   /* One step above modals and their backdrop (z-50). */
   --pms-layer-toast: 60;
@@ -117,9 +117,9 @@
 }
 
 [data-slot="toast"][data-type="template-draft"] {
-  --pms-focus: var(--pms-review-queued-ink);
-  --ring: var(--pms-review-queued-ink);
-  background-color: var(--pms-review-queued-surface);
+  --pms-focus: var(--pms-review-neutral-ink);
+  --ring: var(--pms-review-neutral-ink);
+  background-color: var(--pms-review-neutral-surface);
 }
 
 /* The larger title and words of the design. */

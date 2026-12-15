@@ -37,7 +37,7 @@ function HistoryRows({ groups, title, isMobile }: { groups: readonly HistoryGrou
                 <>
                   <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                     <span className={`font-semibold wrap-break-word${isMobile ? " min-w-0" : ""}`}>{title}</span>
-                    {isCurrent && <StatusBadge label="Current Version" tone="active" />}
+                    {isCurrent && <StatusBadge label="Current Version" tone="complete" />}
                     {time && <time dateTime={occurredAt ?? undefined} className="ml-auto whitespace-nowrap text-pms-label text-muted-foreground">{time}</time>}
                   </div>
                   <p className="mt-1 wrap-break-word text-muted-foreground">{person}</p>
@@ -107,7 +107,7 @@ export function HistoryPanel({ id, title, groups, open, onClose, triggerRef, emp
   if (!open) return null;
 
   return (
-    <aside id={id} aria-labelledby={`${id}-title`} className="flex min-h-0 w-1/3 max-w-sm shrink-0 flex-col border-s border-border bg-card">
+    <aside id={id} aria-labelledby={`${id}-title`} className="flex min-h-0 w-1/3 max-w-sm shrink-0 animate-in flex-col border-s border-border bg-card duration-(--pms-motion-disclosure) ease-pms-enter fade-in-0 slide-in-from-right-2">
       <div className={HEADER_CLASS}>
         <h2 id={`${id}-title`} className="text-pms-section-title">{title}</h2>
         <Button variant="ghost" size="icon" className={CLOSE_CLASS} aria-label="Close" ref={closeRef} onClick={close}>

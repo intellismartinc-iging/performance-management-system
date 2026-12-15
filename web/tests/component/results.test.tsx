@@ -157,14 +157,76 @@ describe("ResultContent", () => {
 
   beforeEach(() => getResult.mockResolvedValue({ kind: "ok", data: detail() }));
 
-  it("says who and which cycle, with the overall rating and each component with its weight", async () => {
+  it("puts the way back first, above the heading, as Review Details does", async () => {
     await read();
 
+    const back = screen.getByRole("link", { name: "Back to Results" });
+    const heading = screen.getByRole("heading", { level: 1, name: "Employee Evaluation Results" });
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The back link and the heading are one box that the page fade leaves alone.
+    expect(back.parentElement).toBe(heading.closest('[data-slot="record-header"]'));
+  });
+
+  it("says who and which cycle in a summary card", async () => {
+    await read();
+    const summary = within(screen.getByRole("region", { name: "Result summary" }));
+
     expect(getResult).toHaveBeenCalledWith(guid(151));
-    for (const text of ["Ana Reyes", "Engineer", "ZZ demo", "Oct 1, 2026 to Nov 25, 2026", "Released on Dec 21, 2026", "Goals Performance · 60%", "Behavioral Performance · 40%"]) {
-      expect(screen.getAllByText(text).length).toBeGreaterThan(0);
+    for (const text of ["Ana Reyes", "Engineer", "IT", "ZZ demo", "Oct 1, 2026 to Nov 25, 2026", "Released on Dec 21, 2026"]) {
+      expect(summary.getByText(text)).toBeTruthy();
     }
-    expect(screen.getAllByText("4.30 / 5").length).toBeGreaterThan(0);
+    expect(summary.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Employee",
+      "Department",
+      "Review Cycle",
+      "Evaluation Period",
+      "Results Visibility",
+    ]);
+  });
+
+  it("shows the overall rating and each component with its weight as cards", async () => {
+    await read();
+    const overview = within(screen.getByRole("region", { name: "Performance Overview" }));
+
+    expect(overview.getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Overall Performance Rating",
+      "Goals Performance",
+      "Behavioral Performance",
+    ]);
+    expect(overview.getAllByRole("definition").map((value) => value.textContent)).toEqual(["4.30 / 5", "4.51 / 5", "4.00 / 5"]);
+    for (const weight of ["Weight 60%", "Weight 40%"]) expect(overview.getByText(weight)).toBeTruthy();
+  });
+
+  // The cards of a row take the height of the tallest, so a card with one line less showed a blank space under its number.
+  it("gives every card a line under its number, so that none stands half empty", async () => {
+    await read();
+    const overview = screen.getByRole("region", { name: "Performance Overview" });
+
+    const cards = [...overview.querySelectorAll('[data-slot="card"]')];
+    expect(cards).toHaveLength(3);
+    for (const card of cards) expect(card.querySelectorAll("p")).toHaveLength(1);
+    expect(within(overview).getByText("Weighted from the scores below")).toBeTruthy();
+  });
+
+  it("leaves out the card of a component that does not apply", async () => {
+    getResult.mockResolvedValue({ kind: "ok", data: detail({ goals: null, goalsScore: null, goalsWeight: 0, behavioralWeight: 1 }) });
+
+    await read();
+
+    expect(within(screen.getByRole("region", { name: "Performance Overview" })).getAllByRole("term").map((term) => term.textContent)).toEqual([
+      "Overall Performance Rating",
+      "Behavioral Performance",
+    ]);
+  });
+
+  it("draws each section as a card with its title, like the cards of Review Details", async () => {
+    await read();
+
+    for (const title of ["Goals Performance", "Behavioral Performance Ratings", "Assessments", "Written Feedback", "Overall Performance Summary"]) {
+      const card = screen.getByRole("region", { name: title });
+      expect(card.querySelector('[data-slot="section-card-header"] svg')).not.toBeNull();
+      expect(within(card).getByRole("heading", { level: 2, name: title })).toBeTruthy();
+    }
   });
 
   it("shows each verified indicator with its achievement and score", async () => {
@@ -191,9 +253,42 @@ describe("ResultContent", () => {
   it("shows the written feedback with its author, and names a withheld group", async () => {
     await read();
 
-    expect(screen.getByText("Self · Ana Reyes")).toBeTruthy();
-    expect(screen.getByText("Steady work.")).toBeTruthy();
-    expect(screen.getByText("Peer feedback is withheld to protect anonymity.")).toBeTruthy();
+    const feedback = within(screen.getByRole("region", { name: "Written Feedback" }));
+    expect(feedback.getByText("Ana Reyes")).toBeTruthy();
+    expect(feedback.getByText("Self")).toBeTruthy();
+    expect(feedback.getByText("Steady work.")).toBeTruthy();
+    expect(feedback.getByText("Peer feedback is withheld to protect anonymity.")).toBeTruthy();
+  });
+
+  // Each answer stood alone with its author repeated, and the prompt and the answer looked alike: it was hard to scan.
+  it("groups the written feedback by who wrote it, with the question over each answer", async () => {
+    const behavioral = detail().behavioral!;
+    getResult.mockResolvedValue({
+      kind: "ok",
+      data: detail({
+        behavioral: {
+          ...behavioral,
+          feedback: [
+            { perspective: "self", evaluatorName: "Ana Reyes", prompt: "Strengths", text: "Steady work." },
+            { perspective: "self", evaluatorName: "Ana Reyes", prompt: "Growth", text: "Plan the sprint earlier." },
+            { perspective: "peer", evaluatorName: null, prompt: "Strengths", text: "Helps the team." },
+          ],
+        },
+      }),
+    });
+
+    await read();
+    const groups = within(screen.getByRole("region", { name: "Written Feedback" })).getAllByRole("listitem");
+
+    expect(groups).toHaveLength(2);
+    expect(within(groups[0]!).getAllByText("Ana Reyes")).toHaveLength(1);
+    expect(within(groups[0]!).getByText("Self")).toBeTruthy();
+    expect(within(groups[0]!).getAllByRole("term").map((term) => term.textContent)).toEqual(["Strengths", "Growth"]);
+    expect(within(groups[0]!).getAllByRole("definition").map((answer) => answer.textContent)).toEqual(["Steady work.", "Plan the sprint earlier."]);
+    // An anonymous group names no person and shows no initials.
+    expect(within(groups[1]!).getByText("Anonymous grouped feedback")).toBeTruthy();
+    expect(within(groups[1]!).getByText("Peer")).toBeTruthy();
+    expect(groups[1]!.querySelector('[data-slot="avatar-fallback"]')?.textContent).toBe("");
   });
 
   it("says that a component does not apply, and never shows it as zero", async () => {

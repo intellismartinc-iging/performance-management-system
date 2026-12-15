@@ -1,15 +1,14 @@
 "use client";
 
-import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { BackLinkPlaceholder } from "@/components/molecules/back-link";
 import { DefinitionGrid } from "@/components/molecules/definition-grid";
 import { FieldSkeleton } from "@/components/molecules/field-skeleton";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { TableCard } from "@/components/molecules/table-card";
 import { DataTableSkeleton } from "@/components/organisms/data-table-skeleton";
 import { ToolbarTableSkeleton } from "@/components/organisms/toolbar-table-skeleton";
-import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWorkspaceRole } from "@/hooks/use-workspace-role";
 
@@ -41,10 +40,7 @@ export function GoalRecordSkeleton({ hasChoices = false }: { hasChoices?: boolea
           <FieldSkeleton field={{ label: "Review Cycle", kind: "select" }} />
         </div>
       ) : (
-        <span className={buttonVariants({ variant: "ghost", className: "min-h-pms-touch w-fit rounded-pms-control text-pms-label text-muted-foreground" })}>
-          <ChevronLeftIcon aria-hidden="true" />
-          Back to Goals
-        </span>
+        <BackLinkPlaceholder label="Back to Goals" />
       )}
       <section aria-hidden="true" className={CARD}>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">

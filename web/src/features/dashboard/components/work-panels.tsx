@@ -80,7 +80,7 @@ export function DeadlinesPanel({ deadlines, today }: { deadlines: readonly Dashb
                 <p className="text-pms-label text-muted-foreground wrap-break-word">{deadline.cycleName}</p>
                 <p className="text-pms-label text-muted-foreground">{dueText(deadline.dueDate)}</p>
               </div>
-              <Badge className="shrink-0 bg-(--pms-review-active-surface) text-(color:--pms-review-active-ink)">
+              <Badge className="shrink-0 bg-(--pms-review-complete-surface) text-(color:--pms-review-complete-ink)">
                 {daysText(deadline.dueDate, today)}
               </Badge>
             </li>

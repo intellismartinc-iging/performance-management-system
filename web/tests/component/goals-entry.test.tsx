@@ -42,7 +42,7 @@ describe("the Goals entry of an employee", () => {
 
     expect(getAccomplishment).toHaveBeenCalledWith(NOW.accomplishmentId);
     expect(choice()).toHaveTextContent("This cycle · Draft");
-    expect(screen.queryByRole("button", { name: "Back to Goals" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to Goals" })).toBeNull();
     expect(screen.queryByRole("table", { name: "Your reports" })).toBeNull();
   });
 

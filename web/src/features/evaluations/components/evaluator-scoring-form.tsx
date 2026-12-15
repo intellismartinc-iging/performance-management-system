@@ -1,10 +1,11 @@
 "use client";
 
 import type { ReviewSectionDto, SubmitBehavioralAssessmentRequestDto } from "@pms/shared-types";
-import { ChevronLeftIcon, TargetIcon } from "lucide-react";
+import { TargetIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { LeaveGuardProvider } from "@/components/molecules/guarded-link";
 import { toastSaved } from "@/components/molecules/saved-toast";
@@ -154,17 +155,13 @@ export function EvaluatorScoringForm(props: EvaluatorScoringFormProps) {
   return (
     <form ref={formRef} noValidate className="flex min-w-0 flex-col gap-4 split:min-h-0 split:flex-1" onSubmit={(event) => event.preventDefault()}>
       <div data-slot="sticky-page-header" className="grid min-w-0 gap-1 bg-background pinned:sticky pinned:top-0 pinned:z-10 pinned:py-3">
-        <Button
-          type="button"
-          variant="link"
-          className="min-h-pms-touch w-fit gap-1 rounded-pms-control px-0 text-primary"
-          onClick={() => {
-            if (!askToLeave(backHref)) router.push(backHref);
+        <BackLink
+          href={backHref}
+          label={backLabel}
+          onClick={(event) => {
+            if (askToLeave(backHref)) event.preventDefault();
           }}
-        >
-          <ChevronLeftIcon aria-hidden="true" />
-          <span className="text-pms-label">{backLabel}</span>
-        </Button>
+        />
         {header}
       </div>
       {/* The progress sits beside the review on a wide screen, and under it on a narrow one. */}

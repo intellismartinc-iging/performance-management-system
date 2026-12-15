@@ -1,17 +1,17 @@
 "use client";
 
 import type { CycleHistoryEntryDto, ReleaseResultsRequestDto, ResultRowDto, ReviewCycleDetailDto, ReviewCycleParticipantDto } from "@pms/shared-types";
-import { ChevronLeftIcon, TriangleAlertIcon } from "lucide-react";
-import Link from "next/link";
+import { TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ListingTabs } from "@/components/molecules/listing-tabs";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { CYCLE_STATUS_LABELS, CYCLE_STATUS_TONES, REVIEW_TYPE_LABELS } from "@/constants/domain-labels";
 import { CycleHistoryTab } from "@/features/review-cycles/components/cycle-history-tab";
 import { CycleOverview } from "@/features/review-cycles/components/cycle-overview";
@@ -138,10 +138,7 @@ export function CycleDetails(props: CycleDetailsProps) {
 
   return (
     <div className="grid min-w-0 gap-4">
-      <Link href={LIST_PATH} className={buttonVariants({ variant: "ghost", className: "min-h-pms-touch w-fit text-muted-foreground" })}>
-        <ChevronLeftIcon aria-hidden="true" />
-        Back to Cycles
-      </Link>
+      <BackLink href={LIST_PATH} label="Back to Cycles" />
       {message && (
         <Alert variant="destructive" role="alert">
           <TriangleAlertIcon aria-hidden="true" />

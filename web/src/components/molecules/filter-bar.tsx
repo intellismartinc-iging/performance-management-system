@@ -26,6 +26,8 @@ interface FilterBarProps {
   filters: readonly FilterConfig[];
   /** A filter that is not a select, a date range for example. It stands after the selects and clears with them. */
   extra?: { control: ReactNode; isActive: boolean; onClear: () => void };
+  /** What stands last in the row, after the filters: an export, for example. */
+  trailing?: ReactNode;
 }
 
 /** Search plus select filters. Shows "Clear Filters" only while one is active. */
@@ -35,6 +37,7 @@ export function FilterBar({
   onSearchChange,
   filters,
   extra,
+  trailing,
 }: FilterBarProps) {
   const id = useId();
   const hasActiveFilter =
@@ -47,6 +50,7 @@ export function FilterBar({
       searchLabel={searchLabel}
       searchValue={searchValue}
       onSearchChange={onSearchChange}
+      trailing={trailing}
       filters={[...filters.map((filter) => {
         const allLabel = filter.allLabel ?? "All";
         const chosen = filter.options.find((option) => option.value === filter.value);

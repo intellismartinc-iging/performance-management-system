@@ -39,6 +39,10 @@ const NESTED_LABEL_CLASS = "text-pms-label [font-weight:inherit]";
 const ROW_CLASS =
   "h-auto min-h-12 gap-3 rounded-pms-control p-3 font-medium text-(color:--pms-nav-text) transition-none [&>span:last-child]:text-clip group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-3! hover:not-data-active:bg-(--pms-nav-item-hover) hover:not-data-active:text-(color:--pms-nav-text) active:not-data-active:bg-(--pms-nav-item-pressed) active:not-data-active:text-(color:--pms-nav-text)";
 
+/** The arrow of a group turns in the time its panel slides. */
+const ARROW_CLASS =
+  "transition-transform duration-(--pms-motion-disclosure) ease-pms-enter motion-reduce:transition-none group-data-[collapsible=icon]:hidden";
+
 /** A top-level item that holds the current page: the brand gradient with white text on it. */
 const TOP_ROW_CLASS =
   " data-active:bg-transparent data-active:bg-(image:--pms-nav-active-gradient) data-active:font-medium data-active:text-(color:--pms-nav-active-text) data-active:hover:bg-transparent data-active:active:bg-transparent data-active:active:brightness-95";
@@ -108,15 +112,15 @@ function NavigationEntry({ item, pathname, isSearching, onNavigate, nested = fal
             >
               {content}
               <MaskIcon
-                file={`navigation/${isExpanded ? "chevron-down" : "chevron-right"}`}
-                className={`group-data-[collapsible=icon]:hidden ${nested ? "size-5" : "size-6"}`}
+                file="navigation/chevron-right"
+                className={`${ARROW_CLASS} ${nested ? "size-5" : "size-6"} ${isExpanded ? "rotate-90" : ""}`}
               />
             </SidebarMenuButton>
           </AccordionPrimitive.Header>
           {/* The rail shows icons only: unmount the children there instead of
               waiting for the close animation, which would leave them over the rail. */}
           {!isRail && (
-            <AccordionPrimitive.Panel className="overflow-hidden data-open:animate-[accordion-down_var(--pms-motion-disclosure)_var(--ease-pms-enter)] data-closed:animate-[accordion-up_var(--pms-motion-disclosure)_var(--ease-pms-enter)]">
+            <AccordionPrimitive.Panel className="overflow-hidden data-open:animate-[accordion-down_var(--pms-motion-disclosure)_var(--ease-pms-enter)] data-closed:animate-[accordion-up_var(--pms-motion-disclosure)_var(--ease-pms-enter)] motion-reduce:animate-none!">
               <SidebarMenu className="ms-6 mt-1 w-auto gap-2 border-s border-sidebar-border ps-3 lg:gap-1">
                 {item.children.map((child) => (
                   <NavigationEntry

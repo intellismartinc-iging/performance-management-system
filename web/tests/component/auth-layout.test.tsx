@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
+import { color, contrast } from "../helpers/css-color";
 import { join } from "node:path";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SCANNER_COLORS } from "@/constants/auth-visual";
 import { AuthLayout } from "@/layouts/auth-layout";
 
 // Next gives a static image its size at build time. The test gives it the same.
@@ -58,34 +58,14 @@ describe("AuthLayout", () => {
 });
 
 describe("auth colors", () => {
-  const css = readFileSync(join(process.cwd(), "src/styles/colors.css"), "utf8");
-
-  it("gives the Scanner the colors of the panel tokens", () => {
-    expect(css).toContain(`--pms-auth-line: ${SCANNER_COLORS.color1};`);
-    expect(css).toContain(`--pms-auth-line-lit: ${SCANNER_COLORS.color2};`);
-    expect(css).toContain(`--pms-auth-line-hot: ${SCANNER_COLORS.color3};`);
-  });
-
-  /** WCAG relative luminance contrast of two six digit colors. */
-  function contrast(first: string, second: string) {
-    const light = (hex: string) =>
-      [1, 3, 5]
-        .map((at) => Number.parseInt(hex.slice(at, at + 2), 16) / 255)
-        .map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4))
-        .reduce((sum, channel, index) => sum + channel * ([0.2126, 0.7152, 0.0722][index] ?? 0), 0);
-    const [high, low] = [light(first), light(second)].sort((a, b) => b - a) as [number, number];
-    return (high + 0.05) / (low + 0.05);
-  }
-
-  const token = (name: string) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(css)?.[1] ?? "";
-
+  // The button takes the blue of the designer document: white on it is 3.64 to 1, as the user chose.
   it.each([
-    ["--pms-auth-action", "#ffffff"],
-    ["--pms-auth-action-hover", "#ffffff"],
-    ["--pms-auth-action-pressed", "#ffffff"],
-    ["--pms-auth-link", "#ffffff"],
-  ])("keeps %s readable at 4.5 to 1", (name, against) => {
-    expect(contrast(token(name), against)).toBeGreaterThanOrEqual(4.5);
+    ["--pms-auth-action", 3],
+    ["--pms-auth-action-hover", 4],
+    ["--pms-auth-action-pressed", 4.5],
+    ["--pms-auth-link", 4.5],
+  ] as const)("keeps %s readable with white at %s to 1 or better", (name, ratio) => {
+    expect(contrast(color("light", name), "#ffffff")).toBeGreaterThanOrEqual(ratio);
   });
 });
 

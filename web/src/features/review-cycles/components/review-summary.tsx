@@ -1,10 +1,8 @@
 import type { ReviewDetailDto } from "@pms/shared-types";
-import { BriefcaseBusinessIcon, CalendarIcon, ClipboardListIcon, RefreshCwIcon, UserRoundIcon, type LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { BriefcaseBusinessIcon, CalendarIcon, ClipboardListIcon, RefreshCwIcon, UserRoundIcon } from "lucide-react";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
-import { initialsOf } from "@/components/molecules/person-cell";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { FactsCard, type Fact } from "@/components/molecules/facts-card";
 import {
   EVALUATION_STATUS_LABELS,
   EVALUATION_STATUS_TONES,
@@ -41,22 +39,6 @@ export function readOnlyReason(review: ReviewDetailDto): string | null {
     : "Only the evaluator can change this review. Answers show after it is submitted.";
 }
 
-interface Fact {
-  label: string;
-  value: ReactNode;
-  icon?: LucideIcon;
-}
-
-/**
- * The five facts of a review with stage cards: one row with dividers from 42rem of card, which
- * the review column has at 1440 with the sidebar open. Each fact is as wide as its content plus an
- * equal share of what is left, and starts at the left of that width, one padding after its divider.
- * The row cancels the side padding of the card, so the first fact lines up with the card content.
- * Below that width, the employee stands over two columns.
- */
-const ONE_ROW_CLASS =
-  "@2xl:-mx-4 @2xl:flex @2xl:items-stretch @2xl:gap-0 @2xl:*:min-w-min @2xl:*:flex-auto @2xl:*:px-4 @2xl:*:not-first:border-s @2xl:*:not-first:border-border";
-
 /** The reviewer and the review type show here only where no stage card names them. */
 function factsOf(review: ReviewDetailDto): Fact[] {
   const facts: Fact[] = [
@@ -84,38 +66,7 @@ function factsOf(review: ReviewDetailDto): Fact[] {
 export function ReviewSummary({ review }: { review: ReviewDetailDto }) {
   return (
     <section aria-label="Review summary" className="grid min-w-0 gap-3">
-      <div className="@container min-w-0 rounded-pms-card border border-border bg-card p-4">
-        <dl className={`grid min-w-0 grid-cols-1 gap-4 @sm:grid-cols-2 ${review.stages.length > 0 ? ONE_ROW_CLASS : "@xl:grid-cols-4"}`}>
-          <div className="col-span-full flex min-w-0 items-center gap-2">
-            <Avatar size="lg" aria-hidden="true">
-              <AvatarFallback className="bg-(--pms-review-active-surface) font-semibold text-(color:--pms-review-active-ink)">
-                {initialsOf(review.subjectName)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="grid min-w-0">
-              <dt className="text-pms-label font-normal text-(color:--pms-subtitle)">Employee</dt>
-              <dd className="grid min-w-0 wrap-break-word">
-                <span className="text-pms-table font-semibold">{review.subjectName}</span>
-                {review.subjectPosition && <span className="text-pms-label font-normal text-(color:--pms-subtitle)">{review.subjectPosition}</span>}
-              </dd>
-            </div>
-          </div>
-          {factsOf(review).map(({ label, value, icon: Icon }) => (
-            <div key={label} className="flex min-w-0 items-center gap-2">
-              {Icon && (
-                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-pms-control bg-(--pms-review-active-surface) text-(color:--pms-review-active-ink)">
-                  <Icon className="size-4" />
-                </span>
-              )}
-              <div className="grid min-w-0 gap-0.5">
-                <dt className="text-pms-label font-normal text-(color:--pms-subtitle)">{label}</dt>
-                {/* A status reads as a pill here, as in the design. */}
-                <dd className="text-pms-table font-semibold wrap-break-word *:data-[slot=badge]:rounded-full *:data-[slot=badge]:px-3">{value}</dd>
-              </div>
-            </div>
-          ))}
-        </dl>
-      </div>
+      <FactsCard employee={{ name: review.subjectName, position: review.subjectPosition }} facts={factsOf(review)} isOneRow={review.stages.length > 0} />
       {review.reopenReason && <p className="text-pms-body wrap-break-word">{`Reopened by HR: ${review.reopenReason}`}</p>}
     </section>
   );

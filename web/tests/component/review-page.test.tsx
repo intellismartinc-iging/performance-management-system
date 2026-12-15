@@ -117,7 +117,7 @@ describe("ReviewContent", () => {
   it("puts the way back first, above the summary and the questions", async () => {
     await renderContent();
 
-    const back = screen.getByRole("button", { name: "Back to Reviews" });
+    const back = screen.getByRole("link", { name: "Back to Reviews" });
     const summary = screen.getByRole("region", { name: "Review summary" });
     expect(back.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
@@ -172,7 +172,7 @@ describe("ReviewContent", () => {
     expect(screen.getByText(words)).toBeTruthy();
     expect(screen.queryByText("This review has no questions.")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save as Draft|Submit Review/ })).toBeNull();
-    expect(screen.getByRole("button", { name: "Back to Reviews" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Back to Reviews" })).toBeTruthy();
   });
 
   // The facts card names the cycle alone: the note is where a restricted reader learns that it ended.
@@ -287,36 +287,28 @@ describe("ReviewContent", () => {
   it("goes back to the list with its filters, and never to an address that the URL carries", async () => {
     await renderContent({ cycleId: CYCLE_ID, state: "locked", returnTo: "https://example.invalid/" });
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Back to Reviews" }));
-
-    expect(push).toHaveBeenCalledWith(`/reviews?cycleId=${CYCLE_ID}&state=locked`);
+    expect(screen.getByRole("link", { name: "Back to Reviews" })).toHaveAttribute("href", `/reviews?cycleId=${CYCLE_ID}&state=locked`);
   });
 
   it("drops the administrator filters from the way back of anyone else", async () => {
     getCurrentUser.mockResolvedValue({ role: "MANAGER" });
 
     await renderContent({ cycleId: CYCLE_ID, cycleState: "completed", state: "locked", view: "mine" });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Back to Reviews" }));
-
     // My Reviews has no cycle filter, and no page has a cycle state filter.
-    expect(push).toHaveBeenCalledWith("/reviews?state=locked&view=mine");
+    expect(screen.getByRole("link", { name: "Back to Reviews" })).toHaveAttribute("href", "/reviews?state=locked&view=mine");
   });
 
   it("goes back to the progress of its cycle when an administrator came from there", async () => {
     await renderContent({ from: "cycle" });
 
-    await userEvent.setup().click(screen.getByRole("button", { name: "Back to Cycle" }));
-
-    expect(push).toHaveBeenCalledWith(`/review-cycles/${CYCLE_ID}?tab=progress`);
+    expect(screen.getByRole("link", { name: "Back to Cycle" })).toHaveAttribute("href", `/review-cycles/${CYCLE_ID}?tab=progress`);
   });
 
   it("keeps the way back to the list for anyone else, whatever the address says", async () => {
     getCurrentUser.mockResolvedValue({ role: "MANAGER" });
 
     await renderContent({ from: "cycle" });
-    await userEvent.setup().click(screen.getByRole("button", { name: "Back to Reviews" }));
-
-    expect(push).toHaveBeenCalledWith("/reviews");
+    expect(screen.getByRole("link", { name: "Back to Reviews" })).toHaveAttribute("href", "/reviews");
   });
 
   it("answers not found for a review that the caller cannot read", async () => {
@@ -472,12 +464,12 @@ describe("Assessment Details", () => {
 
     const cards = [...stageList().querySelectorAll("li > div")];
     const badgeOf = (card: Element, words: string) => within(card as HTMLElement).getByText(words).parentElement;
-    expect(cards[0]!.className).toContain("--pms-review-complete");
-    expect(badgeOf(cards[0]!, "Submitted")!.className).toContain("--pms-review-complete-surface");
-    expect(cards[1]!.className).toContain("--pms-review-active-border");
+    expect(cards[0]!.className).toContain("--pms-review-queued");
+    expect(badgeOf(cards[0]!, "Submitted")!.className).toContain("--pms-review-queued-surface");
+    expect(cards[1]!.className).toContain("--pms-stage-active-border");
     expect(cards[2]!.className).toContain("--pms-review-neutral");
-    expect(cards[3]!.className).toContain("--pms-review-queued");
-    expect(badgeOf(cards[3]!, "Not Started")!.className).toContain("--pms-review-queued-surface");
+    expect(cards[3]!.className).toContain("--pms-review-neutral");
+    expect(badgeOf(cards[3]!, "Not Started")!.className).toContain("--pms-review-neutral-surface");
   });
 
   // The in progress card follows the design: a light blue border, a blue mark, and a card that the pale badge shows on.
@@ -485,7 +477,7 @@ describe("Assessment Details", () => {
     await show({ stages: [stage("self", "A", "submitted", true), stage("manager", "B", "in_progress", false)] });
 
     const [, active] = [...stageList().querySelectorAll("li > div")];
-    expect(active).toHaveClass("border-(--pms-review-active-border)", "bg-card");
+    expect(active).toHaveClass("border-(color:--pms-stage-active-border)", "bg-card");
     expect(active!.className).not.toContain("active-accent)/");
     expect(active!.querySelector("span")).toHaveClass("bg-primary", "text-primary-foreground");
   });
@@ -497,11 +489,11 @@ describe("Assessment Details", () => {
     for (const card of stageList().querySelectorAll("li > div")) expect(card.className).toContain("[&_[data-slot=badge]]:border-current/25");
   });
 
-  it("keeps the amber of Not Started on the active card", async () => {
+  it("keeps the gray of Not Started on the active card", async () => {
     await show({ stages: [stage("self", "A", "submitted", false), stage("manager", "B", "not_started", true)] });
 
     const badge = within(stageList()).getByText("Not Started");
-    expect(badge.parentElement!.className).toContain("--pms-review-queued-surface");
+    expect(badge.parentElement!.className).toContain("--pms-review-neutral-surface");
     expect(badge).not.toHaveClass("border-primary");
   });
 

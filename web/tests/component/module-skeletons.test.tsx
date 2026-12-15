@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,7 +16,7 @@ import { CycleDetailsForm } from "@/features/review-cycles/components/cycle-deta
 import { CycleOverview } from "@/features/review-cycles/components/cycle-overview";
 import { AccomplishmentsTable } from "@/features/position-goals/components/accomplishments-table";
 import { GoalRecordSkeleton, GoalsSkeleton } from "@/features/position-goals/components/goals-skeleton";
-import { CycleDetailsSkeleton, CycleRegisterSkeleton, CycleWizardSkeleton, ResultSkeleton, ResultsSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
+import { CycleDetailsSkeleton, CycleRegisterSkeleton, CycleWizardSkeleton, ResultHeaderSkeleton, ResultSkeleton, ResultsSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 import { ResultsTable } from "@/features/review-cycles/components/results-table";
 import { ReviewCyclesTable } from "@/features/review-cycles/components/review-cycles-table";
 import { BehavioralTemplateList } from "@/features/review-templates/components/behavioral-template-list";
@@ -150,14 +150,25 @@ describe("the Review Cycles skeletons", () => {
     const { container } = render(<ResultsSkeleton />);
 
     expect(headings(container)).toEqual(real);
-    expect(filterWords(container)).toEqual(["All cycles", "All departments"]);
-    expect(screen.getByText("Export Results")).toBeTruthy();
+    expect(filterWords(container)).toEqual(["All Review Cycles", "All Departments"]);
+    // The export stands in the row of the filters, at its end, as the real one does.
+    expect(screen.getByText("Export Results").closest('[data-slot="skeleton-filter"]')).toBeNull();
+    expect(screen.getByText("Export Results").parentElement!.parentElement).toBe(container.querySelector('[data-slot="skeleton-filter"]')!.parentElement);
   });
 
-  it("show one result: the titles of its cards", () => {
+  it("show one result: the title of the page, the cards of its numbers, and the titles of its cards", () => {
+    render(<ResultHeaderSkeleton />);
+    expect(screen.getByRole("heading", { level: 1, name: "Employee Evaluation Results" }).closest('[data-slot="record-header"]')).not.toBeNull();
+
+    cleanup();
     render(<ResultSkeleton />);
 
-    for (const title of ["Employee and Evaluation Overview", "Performance Overview", "Goals Performance", "Behavioral Performance Ratings", "Overall Performance Summary"]) {
+    expect([...document.querySelectorAll('[data-slot="skeleton-term"]')].map((term) => term.textContent)).toEqual([
+      "Overall Performance Rating",
+      "Goals Performance",
+      "Behavioral Performance",
+    ]);
+    for (const title of ["Goals Performance", "Behavioral Performance Ratings", "Overall Performance Summary"]) {
       expect(screen.getByText(title, { selector: "h2" })).toBeTruthy();
     }
   });

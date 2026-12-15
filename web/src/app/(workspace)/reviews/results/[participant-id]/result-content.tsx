@@ -1,10 +1,8 @@
-import { ChevronLeftIcon } from "lucide-react";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { PageHeader } from "@/components/molecules/page-header";
 import { RESULT_TITLE } from "@/constants/listing-pages";
-import { buttonVariants } from "@/components/ui/button";
 import { ResultDetails } from "@/features/review-cycles/components/result-details";
 import { ReviewListNotice } from "@/features/review-cycles/components/review-list-notice";
 import { getResult } from "@/features/review-cycles/services/result-reader";
@@ -37,11 +35,11 @@ export async function ResultContent({ params, searchParams }: ResultContentProps
 
   return (
     <>
-      <PageHeader title={RESULT_TITLE} description={`${employeeName} · ${cycleName}`} />
-      <Link href={back.href} className={buttonVariants({ variant: "ghost", className: "min-h-pms-touch w-fit text-muted-foreground" })}>
-        <ChevronLeftIcon aria-hidden="true" />
-        {back.words}
-      </Link>
+      {/* The way back over the heading, as in Review Details. The page fade leaves this box alone. */}
+      <div data-slot="record-header" className="grid min-w-0 gap-1">
+        <BackLink href={back.href} label={back.words} />
+        <PageHeader title={RESULT_TITLE} description={`${employeeName} · ${cycleName}`} />
+      </div>
       <ResultDetails result={result.data} />
     </>
   );

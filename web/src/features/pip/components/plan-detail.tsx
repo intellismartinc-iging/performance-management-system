@@ -159,7 +159,7 @@ function PlanEvidence({ sources, manualNote, summaries }: {
                     <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
                       <span className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="min-w-0 wrap-break-word">{evaluation.title}</span>
-                        <StatusBadge label={`KPI ${formatScore(summary.goalsComponentScore)}`} tone="active" />
+                        <StatusBadge label={`KPI ${formatScore(summary.goalsComponentScore)}`} tone="complete" />
                       </span>
                       <span className="font-normal text-muted-foreground">
                         {summary.indicatorCount} {summary.indicatorCount === 1 ? "indicator" : "indicators"} · {summary.belowTargetCount} below target

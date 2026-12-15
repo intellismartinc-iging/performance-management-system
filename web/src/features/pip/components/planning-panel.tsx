@@ -79,7 +79,7 @@ export function PlanningPanel({ sources, onExclude, onRestore, onReview }: Plann
             { id: "coverage", heading: "Coverage", renderCell: ({ source }) => (
               <StatusBadge
                 label={source.exclusionReason ? "Excluded" : source.coveredByWeekId ? "Covered" : "Unaddressed"}
-                tone={source.coveredByWeekId ? "complete" : "neutral"}
+                tone={source.exclusionReason ? "neutral" : source.coveredByWeekId ? "complete" : "active"}
               />
             ) },
             { id: "action", heading: "Action", renderCell: ({ source, name }) => sourceActions(source, name) },

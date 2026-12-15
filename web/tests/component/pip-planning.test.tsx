@@ -163,6 +163,20 @@ describe("PlanningPanel", () => {
     ]);
   });
 
+  it("colors each coverage by what it means: open yellow, excluded gray, covered blue", () => {
+    render(
+      <PlanningPanel
+        sources={[source(guid(261)), source(guid(262), { exclusionReason: "Role changed." }), source(guid(263), { coveredByWeekId: guid(271) })]}
+        {...actions}
+      />,
+    );
+    const chip = (label: string) => screen.getByText(label).parentElement;
+
+    expect(chip("Unaddressed")).toHaveClass("bg-(--pms-review-active-surface)");
+    expect(chip("Excluded")).toHaveClass("bg-(--pms-review-neutral-surface)");
+    expect(chip("Covered")).toHaveClass("bg-(--pms-review-complete-surface)");
+  });
+
   it("excludes an open indicator with its reason, restores an excluded one, and reviews a later referral", async () => {
     const user = userEvent.setup();
     render(

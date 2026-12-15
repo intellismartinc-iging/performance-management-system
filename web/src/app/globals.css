@@ -73,6 +73,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  /* A fill keeps the blue of the designer. Text takes a darker shade of it: Tailwind reads this key first. */
+  --text-color-primary: var(--pms-link);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -88,30 +90,31 @@
 
 :root {
   --background: var(--pms-canvas);
-  --foreground: oklch(0.145 0 0);
+  --foreground: var(--base-on-surface);
   --card: var(--pms-panel);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: var(--base-on-surface);
   --popover: var(--pms-floating);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: var(--pms-action);
+  --popover-foreground: var(--base-on-surface);
+  --primary: var(--base-primary);
   --primary-foreground: var(--pms-text-on-action);
-  --secondary: var(--base-gray);
-  --secondary-foreground: oklch(0.205 0 0);
+  --secondary: var(--base-secondary);
+  --secondary-foreground: var(--base-on-secondary);
   --muted: var(--base-gray);
-  --muted-foreground: oklch(0.556 0 0);
+  /* Derived: the muted text of the document at 95%, so that it reads on the gray and blue fills too. */
+  --muted-foreground: color-mix(in srgb, var(--base-on-surface-muted) 95%, black);
   --accent: var(--base-gray);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --accent-foreground: var(--base-on-surface);
+  --destructive: var(--status-red-text);
   --border: var(--pms-divider);
   --input: var(--pms-control-border);
   --ring: var(--pms-focus);
   --radius: 0.625rem;
   --sidebar: var(--pms-panel);
-  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-foreground: var(--base-on-surface);
   --sidebar-primary: var(--pms-nav-selected);
   --sidebar-primary-foreground: var(--pms-nav-selected-foreground);
   --sidebar-accent: var(--base-gray);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-accent-foreground: var(--base-on-surface);
   --sidebar-border: var(--pms-divider);
   --sidebar-ring: var(--pms-focus);
 }
@@ -123,7 +126,7 @@
   --card-foreground: oklch(0.985 0 0);
   --popover: var(--pms-floating);
   --popover-foreground: oklch(0.985 0 0);
-  --primary: var(--pms-action);
+  --primary: var(--base-primary);
   --primary-foreground: var(--pms-text-on-action);
   --secondary: oklch(0.269 0 0);
   --secondary-foreground: oklch(0.985 0 0);

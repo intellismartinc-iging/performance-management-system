@@ -43,7 +43,7 @@ The root instructions apply to this workspace.
 
 - Read [DESIGN.md](DESIGN.md) before you write or change any UI. It records the color, type, layout, surface, motion, and icon tokens, and the contrast proof.
 - The token files are `src/styles/*.css` and `src/app/globals.css`. If `DESIGN.md` and the CSS differ, the CSS wins, and `DESIGN.md` is corrected.
-- Never edit the designer palette in `src/styles/colors.css` (`--base-*`, `--status-*`, `--attendance-*`, `--calendar-*`) without the designer.
+- Never edit the designer palette in `src/styles/colors.css` (`--base-*`, `--status-*`) without the designer.
 - Components read `--pms-*` roles or the shadcn roles. No hard-coded colors, sizes, radii, shadows, or durations: add a token first.
 - Write `text-(color:--token)` for a text color from a variable, because `text-(--token)` can be read as a font size.
 - Show status and errors with a word or icon as well as color. Keep text at 4.5 to 1 contrast and controls at 3 to 1 in both themes.

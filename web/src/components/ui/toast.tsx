@@ -92,6 +92,9 @@ function Toast({
         // Slides in from the edge it sits on: the top below 1024px, the bottom above it.
         "data-starting-style:-translate-y-4 data-starting-style:opacity-0 lg:data-starting-style:translate-y-4",
         "data-ending-style:-translate-y-4 data-ending-style:opacity-0 lg:data-ending-style:translate-y-4",
+        // Reduced motion: the toast only fades where it sits.
+        "motion-reduce:data-starting-style:translate-y-0 motion-reduce:lg:data-starting-style:translate-y-0",
+        "motion-reduce:data-ending-style:translate-y-0 motion-reduce:lg:data-ending-style:translate-y-0",
         "data-limited:hidden",
         type === "success" &&
           "border-l-4 border-l-(color:--pms-feedback-success)",

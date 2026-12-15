@@ -16,15 +16,15 @@ type EntryType = (typeof JOURNAL_ENTRY_TYPES)[number];
 
 const NEUTRAL_CHIP = `${REVIEW_TONE_SURFACE_CLASS.neutral} ${REVIEW_TONE_INK_CLASS.neutral}`;
 const TYPE_CHIPS: Record<EntryType, string> = {
-  "Coaching / Feedback": `${REVIEW_TONE_SURFACE_CLASS.active} ${REVIEW_TONE_INK_CLASS.active}`,
-  "Performance Observation": "bg-(--pms-journal-observation-surface) text-(color:--pms-journal-observation-ink)",
-  Achievement: `${REVIEW_TONE_SURFACE_CLASS.complete} ${REVIEW_TONE_INK_CLASS.complete}`,
+  "Coaching / Feedback": `${REVIEW_TONE_SURFACE_CLASS.complete} ${REVIEW_TONE_INK_CLASS.complete}`,
+  "Performance Observation": `${REVIEW_TONE_SURFACE_CLASS.queued} ${REVIEW_TONE_INK_CLASS.queued}`,
+  Achievement: `${REVIEW_TONE_SURFACE_CLASS.assigned} ${REVIEW_TONE_INK_CLASS.assigned}`,
 };
 const isEntryType = (value: string): value is EntryType => (JOURNAL_ENTRY_TYPES as readonly string[]).includes(value);
 
 function Chip({ label, className }: { label: string; className: string }) {
   return (
-    <Badge variant="outline" className={`h-auto max-w-full rounded-full border-transparent px-3 whitespace-normal ${className}`}>
+    <Badge variant="outline" className={`h-auto max-w-full rounded-full px-3 whitespace-normal ${className}`}>
       <span className="text-pms-label">{label}</span>
     </Badge>
   );

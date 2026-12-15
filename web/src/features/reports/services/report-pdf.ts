@@ -12,7 +12,7 @@ import { formatWorkspaceDateTimeShort } from "@/utils/workspace-date";
 type Rgb = [number, number, number];
 const INK: Rgb = [15, 23, 42];
 const MUTED: Rgb = [100, 116, 139];
-const HEADER_FILL: Rgb = [241, 245, 249];
+const HEADER_FILL: Rgb = [229, 241, 252];
 const RULE: Rgb = [226, 232, 240];
 
 const MARGIN = 8;

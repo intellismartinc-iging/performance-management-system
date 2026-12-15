@@ -1,17 +1,18 @@
 "use client";
 
 import type { PipStatus } from "@pms/shared-types";
-import { ChevronLeftIcon, HistoryIcon } from "lucide-react";
+import { HistoryIcon } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
+import { BackLink } from "@/components/molecules/back-link";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { HistoryPanel } from "@/components/organisms/history-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PIP_STATUS_LABELS, PIP_STATUS_TONES } from "@/constants/domain-labels";
-import { PIP_BACK_LINK_CLASS, PIP_FORM_BODY_CLASS } from "@/features/pip/components/pip-form-page";
+import { PIP_FORM_BODY_CLASS } from "@/features/pip/components/pip-form-page";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import type { PipActionResult } from "@/features/pip/services/pip-actions";
 import { groupHistoryEntries, type HistoryEntry } from "@/utils/history-groups";
@@ -76,11 +77,9 @@ export function PlanRecord({ title, subtitle, state, version, history, planning,
 
   // The header stays put only where there is room (`pinned`). Elsewhere the page scrolls as one box.
   return (
-    <div className="flex min-w-0 flex-col pinned:h-full pinned:min-h-0">
+    <div className="fade-reveal flex min-w-0 flex-col pinned:h-full pinned:min-h-0">
       <header className="grid shrink-0 gap-1 border-b border-border px-pms-gutter pt-3 pb-4 sm:pt-5">
-        <Link href="/pip" prefetch={false} className={buttonVariants({ variant: "ghost", className: PIP_BACK_LINK_CLASS })}>
-          <ChevronLeftIcon aria-hidden="true" /> Back to PIP
-        </Link>
+        <BackLink href="/pip" label="Back to PIP" prefetch={false} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="grid min-w-0 gap-1">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
