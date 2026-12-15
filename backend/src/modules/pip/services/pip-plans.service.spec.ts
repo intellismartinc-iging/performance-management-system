@@ -8,6 +8,7 @@ import { User } from '../../auth/entities/user.entity.js';
 import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.js';
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
+import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
@@ -127,6 +128,7 @@ describe('PipPlansService', () => {
           { cycleId: OTHER_CYCLE, company: 'Other' },
         ]),
       ],
+      [CycleResultVisibility, table('cycleId', [])],
       [
         CycleParticipant,
         table('participantId', [
@@ -226,6 +228,64 @@ describe('PipPlansService', () => {
   });
 
   describe('get', () => {
+    async function addEvaluation() {
+      await tables.get(PipPlan)!.save(plan(P_TEAM, EMPLOYEE, { origin: 'automatic' }));
+      const snapshots = tables.get(EvaluationSnapshot)!;
+      await snapshots.save({
+        ...rows(EvaluationSnapshot).find((row) => row.snapshotId === SNAP_RELEASED),
+        snapshotId: SNAP_RELEASED,
+        goalsComponentScore: 3.15,
+        evidenceJson: { goals: { indicators: [
+          { indicatorId: guid(62), name: 'Delivery rate', isTargetMet: false },
+          { indicatorId: guid(63), isTargetMet: false },
+          { indicatorId: guid(64), isTargetMet: null },
+          { indicatorId: guid(65), isTargetMet: true },
+        ] }, behavioral: { confidential: 'fixture sentinel' } },
+      });
+    }
+
+    it.each(['hr', 'manager'])('returns exactly three numbers per source evaluation to %s', async (userId) => {
+      await addEvaluation();
+      await tables.get(PipSource)!.save({ sourceId: guid(262), planId: P_TEAM, cycleId: CYCLE, indicatorId: guid(63) });
+      const detail = await service.get(userId, P_TEAM);
+      expect(detail).toHaveProperty('evaluationSummaries', {
+        [CYCLE]: { goalsComponentScore: 3.15, indicatorCount: 4, belowTargetCount: 2 },
+      });
+      expect(detail.sources[0]).toHaveProperty('evaluationName', 'Annual Review');
+      expect(JSON.stringify(detail)).not.toMatch(/evidenceJson|fixture sentinel|participantId/);
+      expect(JSON.stringify(detail)).not.toContain(SNAP_RELEASED);
+    });
+
+    it('applies manager visibility per cycle and keeps HR access', async () => {
+      await addEvaluation();
+      await tables.get(CycleResultVisibility)!.save({ cycleId: CYCLE, managerVisible: false });
+      expect(await service.get('manager', P_TEAM)).not.toHaveProperty('evaluationSummaries');
+      expect(await service.get('hr', P_TEAM)).toHaveProperty('evaluationSummaries');
+    });
+
+    it('ignores a source from another company or without a matching released snapshot', async () => {
+      await addEvaluation();
+      await tables.get(PipSource)!.save({ sourceId: guid(262), planId: P_TEAM, cycleId: OTHER_CYCLE, indicatorId: guid(63) });
+      await tables.get(EvaluationSnapshot)!.save({
+        snapshotId: SNAP_FOREIGN, participantId: PART_FOREIGN, cycleId: OTHER_CYCLE,
+        releasedAt: new Date(), goalsComponentScore: 5, evidenceJson: { goals: { indicators: [] } },
+      });
+      expect(await service.get('hr', P_TEAM)).toHaveProperty('evaluationSummaries', {
+        [CYCLE]: { goalsComponentScore: 3.15, indicatorCount: 4, belowTargetCount: 2 },
+      });
+      await tables.get(EvaluationSnapshot)!.save({
+        ...rows(EvaluationSnapshot).find((row) => row.snapshotId === SNAP_RELEASED), snapshotId: SNAP_RELEASED, releasedAt: null,
+      });
+      expect(await service.get('hr', P_TEAM)).not.toHaveProperty('evaluationSummaries');
+    });
+
+    it('keeps the employee response identical and omits summaries for manual enrollment', async () => {
+      const employeeResponse = await service.get('employee', P_TEAM);
+      await addEvaluation();
+      expect(await service.get('employee', P_TEAM)).toEqual({ ...employeeResponse, origin: 'automatic' });
+      await tables.get(PipPlan)!.save(plan(P_TEAM, EMPLOYEE, { linkedEvaluationSnapshotId: SNAP_RELEASED }));
+      expect(await service.get('hr', P_TEAM)).not.toHaveProperty('evaluationSummaries');
+    });
     it('gives staff the plan with its sources, and each week in date order with its update and assessment', async () => {
       const detail = await service.get('manager', P_TEAM);
       expect(detail).toMatchObject({ planId: P_TEAM, createdBy: HR, sources: [{ sourceId: SOURCE }] });

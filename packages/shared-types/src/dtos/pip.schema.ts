@@ -51,6 +51,16 @@ export type ImprovementPlanWeekDto = z.infer<
 /** `GET /pip-plans/:id` for HR and the manager: weeks in date order. */
 export const improvementPlanDtoSchema = pipPlansRowSchema.extend({
   linkedEvaluationName: z.string().nullable().optional(),
+  evaluationSummaries: z
+    .record(
+      idSchema,
+      z.object({
+        goalsComponentScore: z.number().min(0).max(5),
+        indicatorCount: z.number().int().nonnegative(),
+        belowTargetCount: z.number().int().nonnegative(),
+      }),
+    )
+    .optional(),
   sources: z.array(improvementPlanSourceDtoSchema),
   weeks: z.array(improvementPlanWeekDtoSchema),
 });
