@@ -257,13 +257,14 @@ Source: thirteen images from the designer, 2026-12-04. Not read from the Figma i
 
 | Part | Rule |
 | --- | --- |
-| List | One table of employees. Sort on Last Updated only: the latest journal entry or notice change, "No Entries" with none |
+| List | HR sees the employee list. Managers see My Notices and their team list. Employees see My Notices. The employee and team lists sort on Last Updated only, using the latest journal entry or notice change, or "No Entries" |
 | Employee file | "Back to 202 Files", a facts card of four equal columns (dividers from 42rem of card), tabs kept in `?tab=`. The header button follows the tab, for HR in another person's file only |
 | Journal | Cards, newest date first. Search, "All Records" (entry type), and a date range |
 | Date range | `components/molecules/date-range-field.tsx`: two months (one below 1024 px), This month, Last 30 days, Reset, Apply. Solid `--pms-button` ends, `--pms-review-active-surface` between |
 | Type chips | Coaching / Feedback `active`, Achievement `complete`, Performance Observation `--pms-journal-observation-*` (`#7a2fc0` on `#f5edff`, the same in both themes), any other stored value `neutral` |
 | Notice tones | Issued is green (`complete`) and Closed blue (`active`), as the images show: the reverse of the earlier mapping |
-| Notice view | A dialog over the file, named in the address (`?notice=`). Buttons by status; none on Closed or Cancelled. A cancel replaces the view with its reason dialog, with a red Confirm |
+| Notice view | One dialog across roles. The employee file uses `?tab=nte&notice={id}`; My Notices uses `?notice={id}`. Legacy notice links redirect to the appropriate list or file. The dialog is centered, caps at `--container-pms-form`, and keeps 1rem side gutters. Its header and action footer sit outside the scrollable body. The backdrop uses the modal scrim without blur |
+| Notice actions | HR retains status-based actions on another person's notice. The subject can submit an explanation while the notice is issued. The manager reads team notices. The subject's opening records the read receipt. HR sees Record History and the issuer and receipt facts on other employees' notices when the history read succeeds. A cancellation uses the existing reason dialog and destructive Confirm |
 | Forms | A page of their own: back link, header with the save, one "General Information" card of two columns from 48rem. "Recorded By" is a disabled box. A display-only value is always a `disabled` field with no color override of its own (Week Ending, the fixed fields of the employee form): never `readOnly`. A disabled control keeps the pointer and shows `cursor-not-allowed`; `hover` and `active` skip it (`globals.css`). A field that has a value loses its error (`withoutProblems`, `withoutFieldErrors`). Every search says `Search`; its accessible name stays specific |
 
 Changes from the images, for the designer to confirm:
@@ -271,13 +272,25 @@ Changes from the images, for the designer to confirm:
 | Image | App | Reason |
 | --- | --- | --- |
 | "Issued By" filled on a draft | "Not issued" | A draft has no issuer |
-| History line "Published ... by" | "Nov 25, 2026 by ..." | A draft is not published |
+| History line "Published ... by" | Event title, person, and local time or date | The panel uses the notice's recorded events |
 | "Record a performance confidential performance log." | "Record a confidential performance log." | Doubled words |
 | "Canceled" | "Cancelled" | The spelling of the app |
 | "All Entry" | "All Records" | As the other images |
 | No required stars on the notice form | Stars | The validation rule above |
 | No note on the journal form | "An entry cannot be edited or deleted after you add it." | The entry is permanent |
 | "Contents are locked" | Kept as the designer wrote it | It differs from the wording rule above |
+
+#### PIP plan details
+
+Plans open at `/pip/{id}`. Legacy `/pip?plan={id}` links redirect there. The header stays above the scrollable body and holds the plan title, status when shown there, and available actions. Awaiting Planning shows its status in Plan Overview. Source evidence, weekly sections, and outcomes follow in the body.
+
+Staff actions depend on the plan state. Draft has Edit Plan, Activate Plan, and Cancel Plan. Awaiting Planning has Configure Plan and Cancel Plan. Active has Cancel Plan, Close Plan, and Add Weekly Plan when eligible. History is available to staff after a successful history read, including on closed plans. A subject sees the existing acknowledgement and progress actions when eligible, including HR and managers viewing their own plan.
+
+#### Record and version history
+
+`HistoryPanel` serves PIP, NTE, KPI goal templates, and behavioral templates. At 1024 px and above it opens beside the content, inside the dialog for NTE. Below 1024 px it opens as a right-side Drawer. The History control reflects the open state and Escape closes the panel and returns focus to that control. The panel uses Manila calendar groups in descending date order, with event times for Today and Yesterday and short dates for older entries. Versions without a publication timestamp appear first under Not published.
+
+In template history, the blue edge and row highlight mark the version shown on screen. The Current Version badge identifies the latest published version. Selecting a version keeps History open. Older versions open through `?version=N` as read-only details. The latest version link opens the standard details page.
 
 #### Reviews table
 
@@ -638,7 +651,7 @@ Reusable components that carry these tokens, in `src/components/`:
 - The sidebar logo is drawn as shapes (`components/atoms/brand-logo.tsx`, see Sidebar logo). The PNG files in `public/logo/` are no longer used by the sidebar. A vector file from the designer replaces the traced paths.
 - Atoms: `StatusBadge`, `ProgressCell`, `ScoreBar`, `AchievementBadge`.
 - Molecules: `PageHeader`, `MetricCard`, `ListingToolbar`, `FilterBar`, `ListingTabs`, `ListingPagination`, `FormField`, `FormSelect`, `FormSection`, `ErrorSummary`, `DateField`, `EmployeeLookup`, `PersonCell`, `RowActionsMenu`, `Stepper`, `Timeline`, `DefinitionGrid`, `ReasonDialog`, `ConfirmationDialog`, `UnsavedChangesDialog`, `ExportButton`, `ThemeToggle`, `TableCard`, `NoMatches`.
-- Organisms: `DataTable`, `BarChart`, `DonutChart`, `NotificationMenu`, `NotFoundState`, `ErrorState`.
+- Organisms: `DataTable`, `BarChart`, `DonutChart`, `HistoryPanel`, `NotificationMenu`, `NotFoundState`, `ErrorState`.
 - Templates: `ListingPageTemplate`, `DetailPageTemplate`, `FormPageTemplate`.
 - Loading: every page template and the main shared parts export a skeleton with the same layout, and `(workspace)/loading.tsx` shows the listing skeleton by default.
 
