@@ -370,6 +370,18 @@ describe('NteNoticesService', () => {
   });
 
   describe('history', () => {
+    it.each(['draft', 'issued', 'responded', 'closed', 'cancelled'])(
+      'denies HR audit history for their own %s notice before reading the audit table',
+      async (status) => {
+        await tables.get(NteNotice)!.save(notice(HR_OWN, HR, status));
+        const audit = tables.get(AuditEvent)!;
+        await audit.save({ eventId: guid(700), entityType: 'nte_notice', entityId: HR_OWN, action: 'created' });
+
+        await expect(service.history('hr', HR_OWN)).rejects.toThrow(NotFoundException);
+        expect(audit.find).not.toHaveBeenCalled();
+      },
+    );
+
     it('gives HR the events of a notice of the company, oldest first', async () => {
       await service.issue('hr', DRAFT);
       await service.recordRead('employee', DRAFT);
