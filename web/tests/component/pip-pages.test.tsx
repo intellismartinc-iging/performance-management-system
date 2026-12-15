@@ -4,10 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { PlanContent } from "@/app/(workspace)/pip/[plan-id]/plan-content";
 import { EnrollmentContent } from "@/app/(workspace)/pip/enroll/page";
+import { metadata as addWeekMetadata } from "@/app/(workspace)/pip/[plan-id]/weeks/new/page";
 import { PlanningPageContent } from "@/features/pip/components/planning-page-content";
+import { payloadOf } from "../utils/payload";
+import { PlanDetail } from "@/features/pip/components/plan-detail";
 import { PipContent } from "@/app/(workspace)/pip/pip-content";
 
-const { notFound, replaceRoute, savePlanning, getCurrentUser, getPlans, getPlan, getPlanHistory, getScopedEmployees, activatePlan, closePlan, cancelPlan } = vi.hoisted(() => ({
+const { redirect, notFound, replaceRoute, savePlanning, getCurrentUser, getPlans, getPlan, getPlanHistory, getScopedEmployees, activatePlan, closePlan, cancelPlan } = vi.hoisted(() => ({
+  redirect: vi.fn((path: string) => { throw new Error(`REDIRECT ${path}`); }),
   closePlan: vi.fn(),
   savePlanning: vi.fn(),
   replaceRoute: vi.fn(),
@@ -22,7 +26,7 @@ const { notFound, replaceRoute, savePlanning, getCurrentUser, getPlans, getPlan,
   getPlanHistory: vi.fn(),
   getScopedEmployees: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ notFound, useRouter: () => ({ replace: replaceRoute, back: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ redirect, notFound, useRouter: () => ({ replace: replaceRoute, back: vi.fn() }) }));
 vi.mock("@/features/auth/services/current-user", () => ({ getCurrentUser }));
 vi.mock("@/features/pip/services/pip-reader", () => ({ getPlans, getPlan, getPlanHistory, getScopedEmployees }));
 vi.mock("@/features/pip/services/pip-actions", () => ({
@@ -195,7 +199,7 @@ describe("PipContent", () => {
     expect(screen.getAllByRole("row")).toHaveLength(3);
     await user.type(screen.getByRole("searchbox", { name: "Search plans" }), "Ben");
     expect(screen.getAllByRole("row")).toHaveLength(2);
-    expect(screen.getByRole("link", { name: "Ben Cruz" })).toHaveAttribute("href", "/pip?plan=" + guid(252));
+    expect(screen.getByRole("link", { name: "Ben Cruz" })).toHaveAttribute("href", "/pip/" + guid(252));
   });
 
   it("keeps the list when the masterlist is refused, with a plain name", async () => {
@@ -218,6 +222,119 @@ describe("PipContent", () => {
   });
 });
 
+describe("dedicated PIP page", () => {
+  it("redirects legacy register links before reading plans", async () => {
+    getCurrentUser.mockResolvedValue(account("USER"));
+    getPlans.mockResolvedValue(ok([]));
+    const path = `/pip/${guid(251)}`;
+    await expect(PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) })).rejects.toThrow(`REDIRECT ${path}`);
+    expect(getPlans).not.toHaveBeenCalled();
+    expect(getPlan).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["draft", ["History", "Cancel Plan", "Edit Plan", "Activate Plan"]],
+    ["awaiting_planning", ["History", "Cancel Plan", "Configure Plan"]],
+    ["active", ["History", "Cancel Plan", "Close Plan", "Add Weekly Plan"]],
+    ["completed", ["History"]],
+    ["not_met", ["History"]],
+    ["cancelled", ["History"]],
+  ] as const)("shows the correct header actions for %s", async (state, expected) => {
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) } }));
+    render(await PlanContent({ params }));
+    const header = screen.getByRole("heading", { level: 1, name: "Plan 251" }).closest("header")!;
+    const actions = Array.from(header.querySelectorAll("button, a"));
+    expect(actions.map((element) => element.textContent?.trim()).filter((name) => name !== "Back to PIP")).toEqual(expected);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Acknowledge Plan" })).toBeNull();
+  });
+
+  it("lets an HR subject acknowledge without loading staff history", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    getPlan.mockResolvedValue(ok({ viewer: "employee", plan: detail({ state: "awaiting_planning" }) }));
+    render(await PlanContent({ params }));
+    const header = screen.getByRole("heading", { level: 1, name: "Plan 251" }).closest("header")!;
+    expect(within(header).getByRole("button", { name: "Acknowledge Plan" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+    expect(getPlanHistory).not.toHaveBeenCalled();
+    expect(getScopedEmployees).not.toHaveBeenCalled();
+  });
+
+  it("keeps history hidden when the API denies the read", async () => {
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail(), company: "Acme", createdBy: EMPLOYEE } }));
+    getPlanHistory.mockResolvedValue({ kind: "forbidden" });
+    render(await PlanContent({ params }));
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+
+  it("opens history with scoped actors and restores focus", async () => {
+    const user = userEvent.setup();
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail(), company: "Acme", createdBy: EMPLOYEE } }));
+    getPlanHistory.mockResolvedValue(ok([EMPLOYEE, guid(81), null].map((actorId, index) => ({
+      eventId: guid(821 + index), action: "activated", actorId, occurredAt: "2026-12-14T01:00:00Z", reason: null,
+    }))));
+    render(await PlanContent({ params }));
+    const button = screen.getByRole("button", { name: "History" });
+    await user.click(button);
+    const history = screen.getByRole("complementary", { name: "Record History" });
+    expect(within(history).getByText("Ana Cruz")).toBeVisible();
+    expect(within(history).getByText("Not recorded")).toBeVisible();
+    expect(within(history).getByText("System")).toBeVisible();
+    await user.tab();
+    expect(within(history).getByRole("region", { name: "Record History" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(history).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("shows a pending chip for a future week", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-01T03:00:00Z"));
+      getPlan.mockResolvedValue(ok({ viewer: "employee", plan: detail() }));
+      render(await PlanContent({ params }));
+      expect(within(screen.getByRole("article", { name: "Week 2: Focus 272" })).getByText("Pending")).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the existing evaluation name and failed indicator evidence", async () => {
+    const plan = detail({ state: "awaiting_planning", weeks: [] });
+    const sources = [{ ...plan.sources[0]!, evaluationName: "Annual Review", indicatorName: "Delivery rate" }];
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...plan, sources, company: "Acme", createdBy: guid(25) } }));
+    const user = userEvent.setup();
+    render(await PlanContent({ params }));
+    const coverage = screen.getByRole("table", { name: "Failed KPI Coverage" });
+    expect(within(coverage).getByText("Annual Review")).toBeVisible();
+    const evidence = screen.getByRole("region", { name: "Source Evaluation Evidence" });
+    await user.click(within(evidence).getByRole("button", { name: /Annual Review/ }));
+    expect(within(evidence).getByText("Delivery rate")).toBeVisible();
+  });
+
+  it.each([["staff", "automatic", true], ["staff", "manual", false], ["employee", "automatic", false]])(
+    "shows the summary for %s viewing %s enrollment only when eligible",
+    async (viewer, origin, expected) => {
+      const plan = detail({ origin });
+      const source = { ...plan.sources[0]!, evaluationName: "Annual Review" };
+      getPlan.mockResolvedValue(ok({ viewer, plan: {
+        ...plan, sources: [source], company: "Acme", createdBy: guid(25),
+        evaluationSummaries: { [source.cycleId]: { goalsComponentScore: 4.505, indicatorCount: 3, belowTargetCount: 2 } },
+      } }));
+      render(await PlanContent({ params }));
+      const evidence = screen.getByRole("region", { name: "Source Evaluation Evidence" });
+      const row = within(evidence).getByRole("button", { name: /Annual Review/ });
+      expect(row).toHaveAttribute("aria-expanded", "false");
+      if (expected) {
+        expect(within(row).getByText("KPI 4.51 / 5")).toBeVisible();
+        expect(within(row).getByText("3 indicators · 2 below target")).toBeVisible();
+      } else {
+        expect(within(row).queryByText(/KPI 4.51|below target/)).toBeNull();
+      }
+    },
+  );
+});
+
 describe("PlanContent", () => {
   it("shows staff the plan, its excluded indicator, its weeks in order with the update and assessment, and the history", async () => {
     getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail(), company: "Acme", createdBy: guid(25) } }));
@@ -227,16 +344,17 @@ describe("PlanContent", () => {
 
     render(await PlanContent({ params }));
 
-    expect(screen.getByRole("heading", { level: 2, name: "Plan 251" })).toBeVisible();
-    expect(screen.getByText("Ana Cruz")).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Plan 251" })).toBeVisible();
+    expect(within(screen.getByRole("region", { name: "Plan Overview" })).getByText("Ana Cruz")).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Indicator 1" }));
     expect(screen.getByText("Excluded: Role changed.")).toBeVisible();
     const weeks = screen.getAllByRole("article");
-    expect(within(weeks[0]!).getByRole("heading", { name: "Focus 271" })).toBeVisible();
+    expect(within(weeks[0]!).getByRole("heading", { name: "Week 1: Focus 271" })).toBeVisible();
     expect(within(weeks[0]!).getByText("Target Met")).toBeVisible();
     expect(within(weeks[0]!).getByText("Gate in place.")).toBeVisible();
     expect(within(weeks[0]!).getByText("Checked the log.")).toBeVisible();
-    expect(within(weeks[1]!).getByText("Upcoming")).toBeVisible();
-    expect(screen.getByRole("heading", { name: "History" })).toBeVisible();
+    expect(within(weeks[1]!).getByRole("heading", { name: "Week 2: Focus 272" })).toBeVisible();
+    await userEvent.setup().click(screen.getByRole("button", { name: "History" }));
     expect(screen.getByText("Plan started")).toBeVisible();
   });
 
@@ -245,8 +363,8 @@ describe("PlanContent", () => {
 
     render(await PlanContent({ params }));
 
-    expect(screen.getByRole("heading", { level: 2, name: "Plan 251" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "History" })).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Plan 251" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
     expect(getPlanHistory).not.toHaveBeenCalled();
     expect(getScopedEmployees).not.toHaveBeenCalled();
   });
@@ -257,7 +375,7 @@ describe("PlanContent", () => {
   });
 });
 
-describe("staff register detail", () => {
+describe("plan page interactions", () => {
 
   it("expands and collapses source evidence with the shared accordion", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
@@ -269,14 +387,13 @@ describe("staff register detail", () => {
       viewer: "staff", plan: { ...plan, sources: [first, second], company: "Acme", createdBy: guid(25) },
     }));
     const user = userEvent.setup();
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
+    render(await PlanContent({ params }));
 
     const evidence = screen.getByRole("region", { name: "Source Evaluation Evidence" });
     const firstTrigger = within(evidence).getByRole("button", { name: "Indicator 1" });
     const secondTrigger = within(evidence).getByRole("button", { name: "Indicator 2" });
     expect(firstTrigger).toHaveAttribute("data-slot", "accordion-trigger");
     expect(firstTrigger).toHaveAttribute("aria-expanded", "false");
-    await waitFor(() => expect(screen.getByRole("link", { name: "Add Weekly Section" })).toHaveFocus());
     firstTrigger.focus();
     expect(firstTrigger).toHaveFocus();
     await user.keyboard("{Enter}");
@@ -293,74 +410,75 @@ describe("staff register detail", () => {
     expect(secondTrigger).toHaveAttribute("aria-expanded", "true");
   });
 
-  it("loads only the selected plan and confirms activation from the fixed footer", async () => {
-    getCurrentUser.mockResolvedValue(account("ADMIN"));
-    getPlans.mockResolvedValue(ok([]));
-    getPlan.mockClear().mockResolvedValue(ok({
-      viewer: "staff", plan: { ...detail({ state: "draft" }), company: "Acme", createdBy: guid(25) },
-    }));
-    activatePlan.mockClear().mockResolvedValue({ message: null, fieldErrors: {}, blockers: [] });
+  it("loads one plan and activates only after confirmation", async () => {
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state: "draft" }), company: "Acme", createdBy: guid(25) } }));
+    activatePlan.mockResolvedValue({ message: null, fieldErrors: {}, blockers: [] });
     const user = userEvent.setup();
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
+    render(await PlanContent({ params }));
     expect(getPlan).toHaveBeenCalledExactlyOnceWith(guid(251));
-    const dialog = screen.getByRole("dialog", { name: "Plan 251" });
-    const header = dialog.querySelector('[data-slot="dialog-header"]');
-    const footer = dialog.querySelector('[data-slot="dialog-footer"]');
-    const edit = within(dialog).getByRole("link", { name: "Edit Weekly Plan" });
-    expect(header).toContainElement(edit);
-    expect(edit.querySelector("svg.lucide-square-pen")).toBeInTheDocument();
-    expect(header).toHaveClass("items-center", "py-5");
-    expect(within(dialog).getByRole("heading", { name: "Plan 251" })).toHaveClass("text-(length:--text-pms-section-title)", "font-semibold");
-    expect(within(dialog).getByText("Ana Cruz · Engineer")).toHaveClass("text-(length:--text-pms-label)", "font-normal");
-    const activate = within(dialog).getByRole("button", { name: "Activate PIP" });
-    expect(footer).toContainElement(activate);
-    await user.click(activate);
-    const confirmation = await screen.findByRole("alertdialog", { name: "Activate PIP?" });
-    expect(within(confirmation).getByRole("button", { name: "Keep Editing" })).toBeVisible();
+    const header = screen.getByRole("heading", { level: 1, name: "Plan 251" }).closest("header")!;
+    expect(within(header).getByText("Ana Cruz · Engineer")).toBeVisible();
+    expect(within(header).getByRole("link", { name: "Edit Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
+    const trigger = within(header).getByRole("button", { name: "Activate Plan" });
+    await user.click(trigger);
+    const dialog = await screen.findByRole("alertdialog", { name: "Activate Plan?" });
     expect(activatePlan).not.toHaveBeenCalled();
-    await user.click(within(confirmation).getByRole("button", { name: "Activate PIP" }));
-    expect(activatePlan).toHaveBeenCalledWith(guid(251));
-    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Close" })).toHaveFocus());
+    await user.click(within(dialog).getByRole("button", { name: "Activate Plan" }));
+    expect(activatePlan).toHaveBeenCalledExactlyOnceWith(guid(251));
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 
   it.each([
-    { state: "draft", action: "Activate PIP", title: "Activate PIP?", role: "alertdialog", dismiss: "Keep Editing" },
-    { state: "active", action: "Cancel PIP", title: "Cancel PIP", role: "dialog", dismiss: "Close" },
+    { state: "draft", action: "Activate Plan", title: "Activate Plan?", role: "alertdialog", dismiss: "Keep Editing" },
+    { state: "active", action: "Cancel Plan", title: "Cancel Plan", role: "dialog", dismiss: "Close" },
     { state: "active", action: "Close Plan", title: "Close Plan?", role: "dialog", dismiss: "Cancel" },
-  ] as const)("replaces details with $title and restores the plan on dismissal", async ({ state, action, title, role, dismiss }) => {
+  ] as const)("preserves page scroll and focus when dismissing $title", async ({ state, action, title, role, dismiss }) => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([]));
     getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) } }));
     for (const mutate of [activatePlan, cancelPlan, closePlan]) mutate.mockClear();
     replaceRoute.mockClear();
     const user = userEvent.setup();
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
+    render(await PlanContent({ params }));
 
-    const details = screen.getByRole("dialog", { name: "Plan 251" });
-    const body = details.querySelector<HTMLDivElement>('[data-slot="pip-dialog-body"]')!;
+    const body = screen.getByRole("region", { name: "Plan 251 content" });
     body.scrollTop = 120;
-    const trigger = within(details).getByRole("button", { name: action });
+    const trigger = screen.getByRole("button", { name: action });
     await user.click(trigger);
 
     const confirmation = await screen.findByRole(role, { name: title });
-    expect(details).not.toBeVisible();
     const footer = confirmation.querySelector<HTMLElement>('[data-slot$="dialog-footer"]')!;
     await user.click(within(footer).getByRole("button", { name: dismiss }));
 
-    expect(await screen.findByRole("dialog", { name: "Plan 251" })).toBe(details);
+    await waitFor(() => expect(trigger).toHaveFocus());
     expect(body.scrollTop).toBe(120);
     expect(trigger).toHaveFocus();
     await user.click(trigger);
     await screen.findByRole(role, { name: title });
     await user.keyboard("{Escape}");
-    expect(await screen.findByRole("dialog", { name: "Plan 251" })).toBe(details);
+    await waitFor(() => expect(trigger).toHaveFocus());
     for (const mutate of [activatePlan, cancelPlan, closePlan]) expect(mutate).not.toHaveBeenCalled();
     expect(replaceRoute).not.toHaveBeenCalled();
-    await user.keyboard("{Escape}");
-    expect(replaceRoute).toHaveBeenCalledExactlyOnceWith("/pip", { scroll: false });
+
   });
 
-  it("focuses the action blockers inside a scrolled dialog", async () => {
+  it("focuses the title when activation removes the initiating button", async () => {
+    const staffPlan = (state: string) => ok({ viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) } });
+    getPlan.mockResolvedValue(staffPlan("draft"));
+    const user = userEvent.setup();
+    const { rerender } = render(await PlanContent({ params }));
+    const heading = screen.getByRole("heading", { level: 1, name: "Plan 251" });
+    activatePlan.mockImplementation(async () => {
+      getPlan.mockResolvedValue(staffPlan("active"));
+      rerender(await PlanContent({ params }));
+      return { message: null, blockers: [], fieldErrors: {} };
+    });
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Activate Plan" }));
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("focuses the action blockers on the plan page", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([]));
     getPlan.mockResolvedValue(ok({
@@ -368,12 +486,11 @@ describe("staff register detail", () => {
     }));
     activatePlan.mockResolvedValue({ message: "Cannot activate.", fieldErrors: {}, blockers: ["Cover every indicator."] });
     const user = userEvent.setup();
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
-    const dialog = screen.getByRole("dialog", { name: "Plan 251" });
-    await user.click(within(dialog).getByRole("button", { name: "Activate PIP" }));
+    render(await PlanContent({ params }));
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
     const confirmation = await screen.findByRole("alertdialog");
-    await user.click(within(confirmation).getByRole("button", { name: "Activate PIP" }));
-    const alert = await within(dialog).findByRole("alert");
+    await user.click(within(confirmation).getByRole("button", { name: "Activate Plan" }));
+    const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Cover every indicator.");
     await waitFor(() => expect(alert.parentElement).toHaveFocus());
   });
@@ -384,13 +501,14 @@ describe("staff register detail", () => {
     getPlan.mockResolvedValue(ok({
       viewer: "staff", plan: { ...detail({ state: "awaiting_planning", weeks: [] }), company: "Acme", createdBy: guid(25) },
     }));
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
+    render(await PlanContent({ params }));
     expect(screen.getByRole("table", { name: "Failed KPI Coverage" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Activate PIP" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Activate Plan" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Configure Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
     expect(screen.getByRole("link", { name: "Configure Weekly Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
   });
 
-  it("offers active planning and both footer actions and sends a trimmed cancellation reason", async () => {
+  it("offers active planning and both header actions and sends a trimmed cancellation reason", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([]));
     getPlan.mockResolvedValue(ok({
@@ -398,35 +516,20 @@ describe("staff register detail", () => {
     }));
     cancelPlan.mockReset().mockResolvedValue({ message: null, fieldErrors: {}, blockers: [] });
     const user = userEvent.setup();
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
-    const dialog = screen.getByRole("dialog", { name: "Plan 251" });
-    const overview = within(dialog).getByRole("region", { name: "Plan Overview" });
-    expect(overview.parentElement).toHaveClass("gap-4");
-    expect(within(dialog).queryByRole("button", { name: "Activate PIP" })).toBeNull();
-    const add = within(dialog).getByRole("link", { name: "Add Weekly Section" });
-    expect(add).toBeVisible();
-    expect(add.querySelector("svg.lucide-circle-plus")).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Close Plan" })).toBeVisible();
-    await user.click(within(dialog).getByRole("button", { name: "Cancel PIP" }));
-    const cancel = await screen.findByRole("dialog", { name: "Cancel PIP" });
+    render(await PlanContent({ params }));
+    const header = screen.getByRole("heading", { name: "Plan 251" }).closest("header")!;
+    expect(within(header).queryByRole("button", { name: "Activate Plan" })).toBeNull();
+    expect(within(header).getByRole("link", { name: "Add Weekly Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/weeks/new`);
+    expect(within(header).getByRole("button", { name: "Close Plan" })).toBeVisible();
+    await user.click(within(header).getByRole("button", { name: "Cancel Plan" }));
+    const cancel = await screen.findByRole("dialog", { name: "Cancel Plan" });
     expect(cancelPlan).not.toHaveBeenCalled();
     await user.type(within(cancel).getByRole("textbox", { name: /^Cancellation Reason/ }), "  Entered incorrectly.  ");
     await user.click(within(cancel).getByRole("button", { name: "Confirm" }));
     expect(cancelPlan).toHaveBeenCalledExactlyOnceWith(guid(251), { cancelReason: "Entered incorrectly." });
   });
 
-  it.each(["completed", "not_met", "cancelled"])("shows %s with Close as its only header action", async (state) => {
-    getCurrentUser.mockResolvedValue(account("ADMIN"));
-    getPlans.mockResolvedValue(ok([]));
-    getPlan.mockResolvedValue(ok({
-      viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) },
-    }));
-    render(await PipContent({ searchParams: Promise.resolve({ plan: guid(251) }) }));
-    const dialog = screen.getByRole("dialog", { name: "Plan 251" });
-    const header = dialog.querySelector<HTMLElement>('[data-slot="dialog-header"]')!;
-    expect(within(header).getAllByRole("button")).toEqual([within(header).getByRole("button", { name: "Close" })]);
-    expect(dialog.querySelector('[data-slot="dialog-footer"]')).toBeNull();
-  });
+
 });
 
 describe("the planning tools of staff", () => {
@@ -458,14 +561,29 @@ describe("the planning tools of staff", () => {
     expect(screen.queryByRole("link", { name: "Manual Enrollment" })).toBeNull();
   });
 
+  // The coverage table and the week forms run in the browser, so their props travel in the page payload.
+  it.each([
+    ["draft", "planning"],
+    ["active", "add-week"],
+  ] as const)("sends no frozen evaluation data to the browser on a %s plan (%s)", async (state, mode) => {
+    getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state }), company: "Acme", createdBy: guid(25) } }));
+
+    const pages = [payloadOf(await PlanContent({ params }), [PlanDetail]), payloadOf(await PlanningPageContent({ planId: guid(251), mode }))];
+
+    for (const sent of pages) {
+      expect(sent).toContain("sourceId");
+      for (const hidden of ["frozenActual", "frozenTarget", "matrixCriteriaJson", "score"]) expect(sent).not.toContain(`"${hidden}"`);
+    }
+  });
+
   it("opens a dedicated planning page with the saved plan and weeks", async () => {
     getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail({ state: "draft" }), company: "Acme", createdBy: guid(25) } }));
 
     render(await PlanContent({ params }));
 
-    expect(screen.getByRole("heading", { name: "Planning" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Start Plan" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Edit Weekly Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
+    expect(screen.getByRole("heading", { name: "Failed KPI Coverage" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Activate Plan" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Edit Plan" })).toHaveAttribute("href", `/pip/${guid(251)}/planning`);
     const { unmount } = render(await PlanningPageContent({ planId: guid(251), mode: "planning" }));
     expect(screen.getByRole("heading", { name: "PIP Planning" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: /^Plan Title/ })).toHaveValue("Plan 251");
@@ -517,7 +635,7 @@ describe("the planning tools of staff", () => {
       expected: expect.objectContaining({ title: "Plan 251", state: "draft" }),
       weeks: [expect.objectContaining({ weekId: guid(271), week: expect.objectContaining({ focus: "Regression checklist" }) }), expect.anything()],
     }));
-    expect(replaceRoute).toHaveBeenCalledExactlyOnceWith(`/pip?plan=${guid(251)}`);
+    expect(replaceRoute).toHaveBeenCalledExactlyOnceWith(`/pip/${guid(251)}`);
   });
 
   it("uses Update Plan for awaiting planning and shows the linked evaluation and frozen coverage labels", async () => {
@@ -536,10 +654,21 @@ describe("the planning tools of staff", () => {
   it("keeps existing weeks off the add-week form and preselects the requested eligible follow-up", async () => {
     getPlan.mockResolvedValue(ok({ viewer: "staff", plan: { ...detail(), company: "Acme", createdBy: guid(25) } }));
     render(await PlanningPageContent({ planId: guid(251), mode: "add-week", followUpId: guid(272) }));
-    expect(screen.getByRole("heading", { name: "Add Weekly Section" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Add Weekly Plan" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Add Weekly Plan" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: /^Section Title/ })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: /^Reason for Follow-up/ })).toBeVisible();
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("names the add-week route Add Weekly Plan in metadata", () => {
+    expect(addWeekMetadata.title).toBe("Add Weekly Plan");
+  });
+
+  it("keeps the add-week title when the plan read fails", async () => {
+    getPlan.mockResolvedValue({ kind: "unavailable" });
+    render(await PlanningPageContent({ planId: guid(251), mode: "add-week" }));
+    expect(screen.getByRole("heading", { name: "Add Weekly Plan" })).toBeVisible();
   });
 
   it("continues an active plan with a follow-up of each latest week, and edits no week", async () => {
@@ -551,7 +680,7 @@ describe("the planning tools of staff", () => {
 
     expect(screen.getByRole("link", { name: "Add a Follow-up Week" })).toHaveAttribute("href", `/pip/${guid(251)}/weeks/new?followUp=${weeks[1]!.weekId}`);
     expect(screen.queryByText("Edit Week")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Start Plan" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Activate Plan" })).toBeNull();
   });
 
   it("shows the employee no planning tool", async () => {
@@ -607,7 +736,7 @@ describe("progress and outcomes on the detail", () => {
 
     render(await PlanContent({ params }));
 
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Acknowledge|Cancel Plan|Close Plan/ })).toBeNull();
     expect(screen.queryByText(/Assess Week|Add a Follow-up Week|Edit Week/)).toBeNull();
   });
 });
@@ -621,8 +750,8 @@ describe("the planning panel after a change", () => {
     const user = userEvent.setup();
     const { rerender } = render(await PlanContent({ params }));
 
-    await user.click(screen.getByRole("button", { name: "Start Plan" }));
-    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Start Plan" }));
+    await user.click(screen.getByRole("button", { name: "Activate Plan" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Activate Plan" }));
     expect(await screen.findByText("Plan at least one week.")).toBeVisible();
 
     // The week form saved a week, and the page read the plan again.

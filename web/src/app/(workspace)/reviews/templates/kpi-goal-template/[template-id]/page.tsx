@@ -5,9 +5,7 @@ import { Suspense } from "react";
 import { GoalTemplateDetailsView } from "@/features/review-templates/components/goal-template-details-view";
 import { KpiEditorSkeleton } from "@/features/review-templates/components/kpi-editor-skeleton";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
-import { TemplateVersionHistory, parseTemplateVersion } from "@/features/review-templates/components/template-version-history";
-import { GOAL_TEMPLATE_PATH } from "@/constants/goal-template-path";
-import { stateKey } from "@/features/review-templates/services/goal-template-editor-state";
+import { parseTemplateVersion } from "@/features/review-templates/services/template-version";
 import {
   getGoalTemplate,
   getGoalTemplatePositions,
@@ -35,20 +33,16 @@ async function KpiGoalTemplateRecord({ params, searchParams }: KpiGoalTemplatePa
 
   // The position list only names the position. Without it the page still shows the template.
   return (
-    <>
-      <GoalTemplateDetailsView
-        key={`${stateKey(result.data)}-${shownVersion ?? ""}`}
-        detail={result.data}
-        shownVersion={shownVersion}
-        positions={toPositionOptions(
-          positions.kind === "ok" ? positions.data : [],
-          result.data.template.position,
-        )}
-      />
-      {history.kind === "ok" && (
-        <TemplateVersionHistory versions={history.data} href={`${GOAL_TEMPLATE_PATH}/${templateId}`} shownVersion={shownVersion} />
+    <GoalTemplateDetailsView
+      key={templateId}
+      detail={result.data}
+      shownVersion={shownVersion}
+      versions={history.kind === "ok" ? history.data : undefined}
+      positions={toPositionOptions(
+        positions.kind === "ok" ? positions.data : [],
+        result.data.template.position,
       )}
-    </>
+    />
   );
 }
 

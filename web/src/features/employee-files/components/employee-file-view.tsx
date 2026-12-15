@@ -24,14 +24,12 @@ interface EmployeeFileViewProps {
   /** HR in the file of another person may add records. */
   canAdd: boolean;
   showsDrafts: boolean;
-  /** The reader's own record: a notice opens on its page, where they answer it. */
-  isOwnFile: boolean;
   /** Today in Manila, "YYYY-MM-DD". */
   today: string;
 }
 
 /** The file of one employee. The open tab is in the address, so Back and a save return to it. */
-export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts, isOwnFile, today }: EmployeeFileViewProps) {
+export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts, today }: EmployeeFileViewProps) {
   const tab: FileTab = useSearchParams().get("tab") === "nte" ? "nte" : "journal";
   const base = employeeHref(person.employeeId);
   const add = tab === "nte" ? { href: `${base}/notices/new`, label: "Add NTE" } : { href: `${base}/journal-entries/new`, label: "Add Journal Entry" };
@@ -65,7 +63,7 @@ export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts
       {tab === "journal" ? (
         <JournalEntryList employeeId={person.employeeId} entries={entries} today={today} />
       ) : (
-        <NoticeRegister employeeId={person.employeeId} rows={notices} showsDrafts={showsDrafts} isOwnFile={isOwnFile} />
+        <NoticeRegister employeeId={person.employeeId} rows={notices} showsDrafts={showsDrafts} />
       )}
     </div>
   );

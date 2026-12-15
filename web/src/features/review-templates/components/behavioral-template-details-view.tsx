@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition, type ReactNode } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon } from "lucide-react";
-import type { BehavioralTemplateTreeResponseDto } from "@pms/shared-types";
+import type { BehavioralTemplateTreeResponseDto, TemplateVersionDto } from "@pms/shared-types";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
@@ -19,6 +19,7 @@ import {
 } from "@/constants/domain-labels";
 import { BehavioralTemplateDetailsBody } from "@/features/review-templates/components/behavioral-template-details-body";
 import { fromBehavioralTemplateTree } from "@/features/review-templates/services/behavioral-template-editor-state";
+import { useTemplateVersionHistory } from "@/features/review-templates/components/template-version-history";
 import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
 import { publishBehavioralTemplate } from "@/features/review-templates/services/manage-behavioral-template";
 
@@ -30,11 +31,10 @@ import { publishBehavioralTemplate } from "@/features/review-templates/services/
 interface BehavioralTemplateDetailsViewProps {
   tree: BehavioralTemplateTreeResponseDto;
   shownVersion?: number;
-  /** The published versions, under the cards in the same column. */
-  history?: ReactNode;
+  versions?: readonly TemplateVersionDto[];
 }
 
-export function BehavioralTemplateDetailsView({ tree, shownVersion, history }: BehavioralTemplateDetailsViewProps) {
+export function BehavioralTemplateDetailsView({ tree, shownVersion, versions }: BehavioralTemplateDetailsViewProps) {
   const [message, setMessage] = useState("");
   const [asking, setAsking] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -42,6 +42,8 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, history }: B
   const template = fromBehavioralTemplateTree(tree);
   const editHref = `${BEHAVIORAL_TEMPLATE_PATH}/${templateId}/edit`;
   const isDraft = status === "draft" && !shownVersion;
+
+  const history = useTemplateVersionHistory({ versions, href: `${BEHAVIORAL_TEMPLATE_PATH}/${templateId}`, shownVersion });
 
   function publish() {
     setMessage("");
@@ -89,7 +91,7 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, history }: B
             }
           />
         </div>
-        {actions && <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
+        {(history.button || actions) && <div className="flex min-w-0 flex-wrap items-center gap-2">{history.button}{actions}</div>}
       </div>
       {/* Beside the header that holds Publish Template: in the scrolled body it can be out of sight. */}
       {message && (
@@ -97,12 +99,16 @@ export function BehavioralTemplateDetailsView({ tree, shownVersion, history }: B
           <AlertDescription>{message}</AlertDescription>
         </Alert>
       )}
-      <PinnedBody label="Template details">
-        <div data-slot="record-body" className="mx-auto grid w-full min-w-0 max-w-pms-detail gap-5 pinned:pt-4">
-          <BehavioralTemplateDetailsBody template={template} />
-          {history}
+      <div className="flex min-w-0 pinned:min-h-0 pinned:flex-1">
+        <div className="min-w-0 flex-1 pinned:flex pinned:flex-col">
+          <PinnedBody label="Template details">
+            <div data-slot="record-body" className="mx-auto grid w-full min-w-0 max-w-pms-detail gap-5 pinned:pt-4">
+              <BehavioralTemplateDetailsBody template={template} />
+            </div>
+          </PinnedBody>
         </div>
-      </PinnedBody>
+        {history.panel}
+      </div>
       <ConfirmationDialog
         open={asking}
         title={PUBLISH_CONFIRMATION.title}

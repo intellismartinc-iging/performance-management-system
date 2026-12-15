@@ -37,6 +37,7 @@ interface KpiGoalTemplateEditorProps {
   /** The details page: the same layout, read-only, with these header actions. */
   readOnly?: boolean;
   headerActions?: ReactNode;
+  bodyAside?: ReactNode;
   /** The state and version of a saved template, beside the back link. */
   statusLine?: ReactNode;
   positions: readonly { value: string; label: string }[];
@@ -62,6 +63,7 @@ export function KpiGoalTemplateEditor({
   status,
   readOnly = false,
   headerActions,
+  bodyAside,
   statusLine,
   positions,
   backHref,
@@ -81,7 +83,8 @@ export function KpiGoalTemplateEditor({
         indicators: [newIndicator("indicator-1")],
       },
   );
-  const [template, setTemplate] = useState<KpiGoalTemplate>(startingTemplate);
+  const [draft, setTemplate] = useState<KpiGoalTemplate>(startingTemplate);
+  const template = readOnly && initialTemplate ? initialTemplate : draft;
   const [validationIntent, setValidationIntent] = useState<SaveIntent | null>(
     null,
   );
@@ -223,34 +226,37 @@ export function KpiGoalTemplateEditor({
           }
         />
       </div>
-      <div className="relative min-w-0 px-pms-gutter pinned:min-h-0 pinned:flex-1 pinned:overflow-y-auto">
-        <form
-          id={FORM_ID}
-          noValidate
-          className="mx-auto grid w-full min-w-0 max-w-pms-form gap-4 py-6"
-          onSubmit={(event) => event.preventDefault()}
-        >
-          <ErrorSummary errors={errors} />
-          <KpiBasicInformation
-            template={template}
-            positions={positions}
-            isPreview={isPreview}
-            messages={messages}
-            onChange={update}
-          />
-          <KpiIndicatorList
-            template={template}
-            isPreview={isPreview}
-            isReadOnly={readOnly}
-            lockedIds={lockedIds}
-            messages={messages}
-            onChange={updateIndicator}
-            onPlace={placeIndicator}
-            onDuplicate={duplicateIndicator}
-            onRemove={removeIndicator}
-            onAdd={addIndicator}
-          />
-        </form>
+      <div className="flex min-w-0 pinned:min-h-0 pinned:flex-1">
+        <div className="relative min-w-0 flex-1 px-pms-gutter pinned:overflow-y-auto">
+          <form
+            id={FORM_ID}
+            noValidate
+            className="mx-auto grid w-full min-w-0 max-w-pms-form gap-4 py-6"
+            onSubmit={(event) => event.preventDefault()}
+          >
+            <ErrorSummary errors={errors} />
+            <KpiBasicInformation
+              template={template}
+              positions={positions}
+              isPreview={isPreview}
+              messages={messages}
+              onChange={update}
+            />
+            <KpiIndicatorList
+              template={template}
+              isPreview={isPreview}
+              isReadOnly={readOnly}
+              lockedIds={lockedIds}
+              messages={messages}
+              onChange={updateIndicator}
+              onPlace={placeIndicator}
+              onDuplicate={duplicateIndicator}
+              onRemove={removeIndicator}
+              onAdd={addIndicator}
+            />
+          </form>
+        </div>
+        {bodyAside}
       </div>
       <UnsavedChangesDialog
         open={isLeaving}

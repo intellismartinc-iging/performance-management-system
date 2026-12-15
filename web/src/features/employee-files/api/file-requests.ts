@@ -9,6 +9,10 @@ export function fetchFileEmployees(accessToken: string) {
   return getAuthorized("nte-employees", accessToken);
 }
 
+export function fetchOwnEmployeeProfile(accessToken: string) {
+  return getAuthorized("employees/me/profile", accessToken);
+}
+
 export function fetchNotices(accessToken: string, employeeId?: string) {
   return getAuthorized(`nte-notices${forEmployee(employeeId)}`, accessToken);
 }

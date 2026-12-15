@@ -8,6 +8,7 @@ import { StatusBadge } from "@/components/atoms/status-badge";
 import { ListingTabs } from "@/components/molecules/listing-tabs";
 import { DataTable } from "@/components/organisms/data-table";
 import { PIP_ORIGIN_LABELS, PIP_STATUS_LABELS, PIP_STATUS_TONES } from "@/constants/domain-labels";
+import { planHref } from "@/features/pip/services/planning-links";
 import { titleOf } from "@/features/pip/services/plan-title";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
 
@@ -16,7 +17,6 @@ type Tab = "open" | "closed";
 
 const LINK = "text-primary underline-offset-4 hover:underline focus-visible:underline";
 const OPEN: readonly PipStatus[] = ["awaiting_planning", "draft", "active"];
-const planHref = (plan: Plan) => `/pip/${plan.planId}`;
 
 interface PlanListProps {
   plans: readonly Plan[];
@@ -57,7 +57,7 @@ const PLAN_COLUMNS = [
     id: "title",
     heading: "Plan",
     renderCell: (plan: Plan) => (
-      <Link className={LINK} href={planHref(plan)}>
+      <Link className={LINK} href={planHref(plan.planId)}>
         {titleOf(plan)}
       </Link>
     ),

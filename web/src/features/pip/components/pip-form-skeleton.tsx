@@ -132,7 +132,7 @@ export function PlanningSkeleton() {
 export function AddWeekSkeleton() {
   return (
     <PipFormSkeleton
-      title="Add Weekly Section"
+      title="Add Weekly Plan"
       description={
         <>
           <InlineSkeleton className="w-28" /> · Existing assessments will be retained.

@@ -22,11 +22,10 @@ interface NoticeRegisterProps {
   rows: readonly NteNoticeForSubjectDto[];
   /** HR alone reads drafts. */
   showsDrafts: boolean;
-  isOwnFile: boolean;
 }
 
-/** The notices of one employee. A row opens the notice over the page, and one's own notice on its page. */
-export function NoticeRegister({ employeeId, rows, showsDrafts, isOwnFile }: NoticeRegisterProps) {
+/** The notices of one employee. A row opens the notice over the employee file. */
+export function NoticeRegister({ employeeId, rows, showsDrafts }: NoticeRegisterProps) {
   return (
     <FilteredTable
       caption="Notices to explain"
@@ -54,7 +53,7 @@ export function NoticeRegister({ employeeId, rows, showsDrafts, isOwnFile }: Not
           id: "subject",
           heading: "Notice",
           renderCell: (row) => (
-            <Link className={TABLE_NAME_LINK_CLASS} href={isOwnFile ? `/202-files/notices/${row.noticeId}` : `?tab=nte&notice=${row.noticeId}`} scroll={false}>
+            <Link className={TABLE_NAME_LINK_CLASS} href={`?tab=nte&notice=${row.noticeId}`} scroll={false}>
               {row.subject}
             </Link>
           ),

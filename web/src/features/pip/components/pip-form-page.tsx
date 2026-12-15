@@ -15,9 +15,11 @@ interface PipFormPageProps {
 }
 
 /** The boxes of the page, shared with its loading state so that the two never drift apart. */
-export const PIP_FORM_PAGE_CLASS = "flex h-full min-h-0 min-w-0 flex-col gap-5 px-pms-gutter pt-3 sm:pt-5";
+// The head stays put only where there is room (`pinned`). Elsewhere the page scrolls as one box.
+export const PIP_FORM_PAGE_CLASS = "flex min-w-0 flex-col gap-5 px-pms-gutter pt-3 sm:pt-5 pinned:h-full pinned:min-h-0";
 export const PIP_FORM_HEAD_CLASS = "grid shrink-0 gap-1 pb-2";
-export const PIP_FORM_BODY_CLASS = "min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain pb-6 focus-visible:-outline-offset-2";
+export const PIP_FORM_BODY_CLASS =
+  "min-w-0 flex-1 pb-6 focus-visible:-outline-offset-2 pinned:min-h-0 pinned:overflow-y-auto pinned:overscroll-contain";
 export const PIP_BACK_LINK_CLASS = "min-h-pms-touch w-fit text-primary";
 /** The card of a form of PIP: the enrollment, and the details of a plan. */
 export const PIP_FORM_CARD_CLASS = "grid gap-5 rounded-pms-card border border-border bg-card p-5";

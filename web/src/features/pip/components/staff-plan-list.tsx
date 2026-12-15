@@ -13,6 +13,7 @@ import { useListMemory } from "@/components/organisms/list-memory";
 import { PAGE_SIZE_OPTIONS } from "@/constants/page-size";
 import { PIP_ORIGIN_LABELS, PIP_STATUS_LABELS, PIP_STATUS_TONES } from "@/constants/domain-labels";
 import { TABLE_NAME_LINK_CLASS } from "@/constants/table-name-link";
+import { planHref } from "@/features/pip/services/planning-links";
 import { titleOf } from "@/features/pip/services/plan-title";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
 
@@ -25,10 +26,9 @@ export const STAFF_METRICS_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gri
 interface StaffPlanListProps {
   plans: readonly ImprovementPlanListItemDto[];
   names: ReadonlyMap<string, string>;
-  listHref: string;
 }
 
-export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
+export function StaffPlanList({ plans, names }: StaffPlanListProps) {
   const [state, change] = useListMemory("pip:staff-register", INITIAL);
   const nameOf = (plan: ImprovementPlanListItemDto) => names.get(plan.employeeId) ?? "Employee";
   const enrollmentOf = (plan: ImprovementPlanListItemDto) =>
@@ -38,10 +38,8 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
   const columns = [
     { id: "employee", heading: "Employee Name", renderCell: (plan: ImprovementPlanListItemDto) => (
       <Link
-        id={`pip-row-${plan.planId}`}
-        href={`${listHref}${listHref.includes("?") ? "&" : "?"}plan=${plan.planId}`}
+        href={planHref(plan.planId)}
         prefetch={false}
-        scroll={false}
         className={TABLE_NAME_LINK_CLASS}
       >
         {nameOf(plan)}

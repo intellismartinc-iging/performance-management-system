@@ -4,7 +4,7 @@ import type { ImprovementPlanDto } from "@pms/shared-types";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { JournalEntryForm } from "@/features/employee-files/components/journal-entry-form";
-import { NoticeDetail } from "@/features/employee-files/components/notice-detail";
+import { NoticeExplanation } from "@/features/employee-files/components/notice-explanation";
 import { NoticeDraftForm } from "@/features/employee-files/components/notice-draft-form";
 import { AddWeekPageForm } from "@/features/pip/components/add-week-page-form";
 import { AssessForm } from "@/features/pip/components/assess-form";
@@ -96,7 +96,7 @@ describe("the PIP weekly section", () => {
   it("on the add page, clears the target and the start when they get a value", async () => {
     const user = userEvent.setup();
     render(<AddWeekPageForm employee="Ana Cruz" backHref="/pip" plan={{ planId: guid(251), weeks: [], sources: [source] }} />);
-    await user.click(screen.getByRole("button", { name: "Add Weekly Section" }));
+    await user.click(screen.getByRole("button", { name: "Add Weekly Plan" }));
 
     expect(box("spinbutton", /^Target/)).toBeInvalid();
     expect(screen.getByLabelText(/^Week Start/)).toBeInvalid();
@@ -218,12 +218,7 @@ describe("the 202 Files forms", () => {
 
   it("clears the problem of the explanation of an employee when they write it", async () => {
     const user = userEvent.setup();
-    const notice = {
-      noticeId: guid(231), employeeId: guid(27), category: "conduct", subject: "Overtime", body: "Body.", explanationDeadline: "2026-12-10",
-      incidentDate: null, incidentReference: null, status: "issued", explanationText: null, explanationSubmittedAt: null, earlyCloseReason: null,
-      cancelReason: null, issuedAt: "2026-12-01T01:00:00.000Z", closedAt: null, createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z",
-    } as const;
-    render(<NoticeDetail notice={notice} onRespond={vi.fn()} onRead={vi.fn().mockResolvedValue({ message: null, fieldErrors: {} })} />);
+    render(<NoticeExplanation onRespond={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Submit Explanation" }));
 
     expect(box("textbox", /^Your explanation/)).toBeInvalid();

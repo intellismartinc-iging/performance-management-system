@@ -1,24 +1,27 @@
 "use client";
 
-import type { CancelNteRequestDto, CloseNteRequestDto, NteNoticeForSubjectDto, NteStatus } from "@pms/shared-types";
-import { PencilIcon, XIcon } from "lucide-react";
+import type { CancelNteRequestDto, CloseNteRequestDto, NteNoticeForSubjectDto, NteStatus, RespondToNteRequestDto } from "@pms/shared-types";
+import { HistoryIcon, PencilIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState, useTransition } from "react";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { DIALOG_BOX_CLASS, DIALOG_CLOSE_CLASS, DIALOG_FOOTER_CLASS, DIALOG_TITLE_CLASS } from "@/components/molecules/dialog-layout";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { toastSaved } from "@/components/molecules/saved-toast";
+import { HistoryPanel } from "@/components/organisms/history-panel";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 import { NTE_STATUS_LABELS, NTE_STATUS_TONES } from "@/constants/domain-labels";
+import { NoticeExplanation } from "@/features/employee-files/components/notice-explanation";
 import { formatDay } from "@/features/employee-files/services/file-days";
 import type { NoticeRecord } from "@/features/employee-files/services/notice-record";
 import { cn } from "@/lib/utils";
 import type { FormActionResult } from "@/types/form-action";
+import { formatWorkspaceDateTime } from "@/utils/workspace-date";
 
 const SUBTITLES: Record<NteStatus, string> = {
   draft: "HR confidential draft. Review details before issuing to the employee.",
@@ -30,18 +33,25 @@ const SUBTITLES: Record<NteStatus, string> = {
 
 type Step = "view" | "issue" | "close" | "close_early" | "cancel" | "cancelling";
 
-export interface NoticeDialogProps {
-  notice: NteNoticeForSubjectDto;
-  /** HR may act. A manager reads. */
-  canAct: boolean;
-  /** Null for anyone but HR. */
-  record: NoticeRecord | null;
+interface StaffActions {
   /** Today in Manila, "YYYY-MM-DD": the close before the deadline day passes needs a reason. */
   today: string;
   editHref: string;
   onIssue: () => Promise<FormActionResult>;
   onClose: (input: CloseNteRequestDto) => Promise<FormActionResult>;
   onCancel: (input: CancelNteRequestDto) => Promise<FormActionResult>;
+}
+
+interface SubjectActions {
+  onRead: () => Promise<FormActionResult>;
+  onRespond: (input: RespondToNteRequestDto) => Promise<FormActionResult>;
+}
+
+export interface NoticeDialogProps {
+  notice: NteNoticeForSubjectDto;
+  record?: NoticeRecord;
+  staffActions?: StaffActions;
+  subjectActions?: SubjectActions;
 }
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -62,10 +72,10 @@ function Words({ title, text }: { title: string; text: string }) {
   );
 }
 
-function NoticeSheet({ notice, record }: { notice: NteNoticeForSubjectDto; record: NoticeRecord | null }) {
+function NoticeSheet({ notice, record, subjectActions }: NoticeDialogProps) {
   return (
-    <div className="grid min-h-0 content-start gap-4 overflow-y-auto bg-background p-5">
-      <section aria-label="Notice to Explain" className="grid gap-4 rounded-pms-card border border-border bg-card p-4">
+    <>
+      <section className="grid gap-4">
         <div className="flex items-center justify-between gap-3">
           <h3 className="text-pms-card-title">Notice to Explain</h3>
           <StatusBadge label={NTE_STATUS_LABELS[notice.status]} tone={NTE_STATUS_TONES[notice.status]} />
@@ -77,29 +87,25 @@ function NoticeSheet({ notice, record }: { notice: NteNoticeForSubjectDto; recor
           <Fact label="Reference" value={notice.incidentReference ?? "Not set"} />
           {record && <Fact label="Issued By" value={record.issuedBy} />}
           {record && <Fact label="Employee Read Receipt" value={record.readReceipt} />}
+          {subjectActions && notice.issuedAt && <Fact label="Issued On" value={formatWorkspaceDateTime(notice.issuedAt)} />}
+          {subjectActions && notice.closedAt && <Fact label="Closed On" value={formatWorkspaceDateTime(notice.closedAt)} />}
         </dl>
         <div className="grid gap-4 border-t border-border pt-4">
           <Words title="Notice Body" text={notice.body} />
-          {notice.explanationText !== null && <Words title="Explanation" text={notice.explanationText} />}
+          {notice.explanationText !== null && (
+            <div className="grid gap-1">
+              <Words title="Explanation" text={notice.explanationText} />
+              {subjectActions && notice.explanationSubmittedAt && (
+                <p className="text-pms-label text-muted-foreground">Submitted {formatWorkspaceDateTime(notice.explanationSubmittedAt)}</p>
+              )}
+            </div>
+          )}
           {notice.earlyCloseReason && <Words title="Early Closure Reason" text={notice.earlyCloseReason} />}
           {notice.cancelReason && <Words title="Cancellation Reason" text={notice.cancelReason} />}
         </div>
       </section>
-      {record && record.entries.length > 0 && (
-        <section aria-label="Record History" className="rounded-pms-card border border-border bg-card">
-          <h3 className="border-b border-border p-4 text-pms-card-title">Record History</h3>
-          <ol className="divide-y divide-border">
-            {record.entries.map((entry) => (
-              <li key={entry.id} className="grid gap-1 p-4">
-                <span className="text-pms-table font-semibold">{entry.title}</span>
-                <span className="text-pms-label font-normal text-(color:--pms-subtitle)">{entry.line}</span>
-                {entry.reason && <span className="text-pms-label font-normal wrap-break-word">{entry.reason}</span>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-    </div>
+      {subjectActions && notice.status === "issued" && <NoticeExplanation onRespond={subjectActions.onRespond} />}
+    </>
   );
 }
 
@@ -107,23 +113,38 @@ function NoticeSheet({ notice, record }: { notice: NteNoticeForSubjectDto; recor
  * One notice over the file of its employee, open while the address names it. An action replaces
  * the view with its question; a refusal brings the view back with the reason.
  */
-export function NoticeDialog({ notice, canAct, record, today, editHref, onIssue, onClose, onCancel }: NoticeDialogProps) {
+export function NoticeDialog({ notice, record, staffActions, subjectActions }: NoticeDialogProps) {
   const isNamed = useSearchParams().get("notice") === notice.noticeId;
   const [step, setStep] = useState<Step>("view");
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [isHistoryOpen, setHistoryOpen] = useState(false);
+  const historyId = useId();
+  const historyTrigger = useRef<HTMLButtonElement>(null);
+  const isVisibleToSubject = notice.status !== "draft" && notice.status !== "cancelled";
+  const openedNoticeId = isNamed && isVisibleToSubject && subjectActions ? notice.noticeId : null;
+  const recordRead = useEffectEvent(() => { void subjectActions?.onRead(); });
+
+  useEffect(() => {
+    if (openedNoticeId) recordRead();
+  }, [openedNoticeId]);
+
+  if (subjectActions && !isVisibleToSubject) return null;
   const isDraft = notice.status === "draft";
   // Before the deadline day has passed, a close is an exception with its own reason (Doc-006).
-  const isEarly = notice.status === "issued" && notice.explanationDeadline >= today;
-  const canCancel = canAct && (isDraft || notice.status === "issued");
-  const canClose = canAct && (notice.status === "issued" || notice.status === "responded");
-  const canIssue = canAct && isDraft;
+  const isEarly = notice.status === "issued" && !!staffActions && notice.explanationDeadline >= staffActions.today;
+  const canCancel = staffActions && (isDraft || notice.status === "issued");
+  const canClose = staffActions && (notice.status === "issued" || notice.status === "responded");
   const cancelTitle = isDraft ? "Cancel Draft" : "Cancel NTE";
 
   function leave() {
     setStep("view");
     setMessage("");
-    window.history.replaceState(null, "", "?tab=nte");
+    setHistoryOpen(false);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("notice") !== notice.noticeId) return;
+    url.searchParams.delete("notice");
+    window.history.replaceState(null, "", url);
   }
 
   function run(action: () => Promise<FormActionResult>, then: Step, done?: () => void) {
@@ -144,19 +165,44 @@ export function NoticeDialog({ notice, canAct, record, today, editHref, onIssue,
     <>
       <Dialog
         open={isNamed && step === "view"}
-        onOpenChange={(next) => {
+        onOpenChange={(next, event) => {
+          if (!next && isHistoryOpen && event.reason === "escape-key") {
+            event.cancel();
+            setHistoryOpen(false);
+            historyTrigger.current?.focus();
+            return;
+          }
           if (!next) leave();
         }}
       >
-        <DialogContent showCloseButton={false} className={`${DIALOG_BOX_CLASS} flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-3xl`}>
-          <div className="flex items-start justify-between gap-3 border-b border-border py-3 pr-2 pl-5">
+        <DialogContent
+          showCloseButton={false}
+          overlayClassName="supports-backdrop-filter:backdrop-blur-none"
+          className={`${DIALOG_BOX_CLASS} inset-x-4 mx-auto flex w-auto max-h-[calc(100dvh-2rem)] min-h-[min(70dvh,var(--container-pms-form))] translate-x-0 flex-col sm:max-w-(--container-pms-form)`}
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-border py-4 pr-3 pl-5">
             <div className="grid min-w-0 gap-1">
               <DialogTitle className={`${DIALOG_TITLE_CLASS} wrap-break-word`}>{notice.subject}</DialogTitle>
               <DialogDescription className="text-pms-label font-normal">{SUBTITLES[notice.status]}</DialogDescription>
             </div>
             <div className="flex shrink-0">
-              {canIssue && (
-                <Link href={editHref} aria-label="Edit draft" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), DIALOG_CLOSE_CLASS, "text-primary")}>
+              {record && (
+                <Button
+                  ref={historyTrigger}
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="History"
+                  aria-expanded={isHistoryOpen}
+                  aria-controls={isHistoryOpen ? historyId : undefined}
+                  className={cn(DIALOG_CLOSE_CLASS, isHistoryOpen && "text-primary")}
+                  onClick={() => setHistoryOpen((open) => !open)}
+                >
+                  <HistoryIcon aria-hidden="true" />
+                </Button>
+              )}
+              {staffActions && isDraft && (
+                <Link href={staffActions.editHref} aria-label="Edit draft" className={cn(buttonVariants({ variant: "ghost", size: "icon" }), DIALOG_CLOSE_CLASS, "text-primary")}>
                   <PencilIcon aria-hidden="true" />
                 </Link>
               )}
@@ -165,14 +211,23 @@ export function NoticeDialog({ notice, canAct, record, today, editHref, onIssue,
               </DialogClose>
             </div>
           </div>
-          {message && (
-            <Alert variant="destructive" role="alert" className="mx-5 mt-4 w-auto">
-              <AlertDescription>{message}</AlertDescription>
-            </Alert>
-          )}
-          <NoticeSheet notice={notice} record={record} />
-          {(canCancel || canClose || canIssue) && (
-            <DialogFooter className={DIALOG_FOOTER_CLASS}>
+          <div className="flex min-h-0 flex-1">
+            <div role="region" aria-label="Notice to Explain" tabIndex={0}
+              className="grid min-w-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain p-5 focus-visible:-outline-offset-2">
+              {message && (
+                <Alert variant="destructive" role="alert">
+                  <AlertDescription>{message}</AlertDescription>
+                </Alert>
+              )}
+              <NoticeSheet notice={notice} record={record} subjectActions={subjectActions} />
+            </div>
+            {record && (
+              <HistoryPanel id={historyId} title="Record History" groups={record.groups} open={isHistoryOpen}
+                emptyMessage="No history yet." onClose={() => setHistoryOpen(false)} triggerRef={historyTrigger} />
+            )}
+          </div>
+          {(canCancel || canClose) && (
+            <DialogFooter className={cn(DIALOG_FOOTER_CLASS, "shrink-0")}>
               {canCancel && (
                 <Button type="button" variant="outline" className="min-h-pms-touch" disabled={isPending} onClick={() => setStep("cancel")}>
                   Cancel NTE
@@ -183,7 +238,7 @@ export function NoticeDialog({ notice, canAct, record, today, editHref, onIssue,
                   {isEarly ? "Close Early With Exception" : "Close NTE"}
                 </Button>
               )}
-              {canIssue && (
+              {staffActions && isDraft && (
                 <Button type="button" className="min-h-pms-touch" disabled={isPending} onClick={() => setStep("issue")}>
                   Issue NTE
                 </Button>
@@ -193,48 +248,52 @@ export function NoticeDialog({ notice, canAct, record, today, editHref, onIssue,
         </DialogContent>
       </Dialog>
 
-      <ConfirmationDialog
-        open={isNamed && step === "issue"}
-        title="Issue this notice?"
-        description="The employee will be notified, and you can't edit the notice anymore. This can't be undone."
-        confirmLabel="Issue"
-        onClose={() => setStep((current) => (current === "issue" ? "view" : current))}
-        onConfirm={() => run(onIssue, "view")}
-      />
-      <ConfirmationDialog
-        open={isNamed && step === "close"}
-        title="Close this notice?"
-        description="You won't be able to make changes after closing it."
-        confirmLabel="Close NTE"
-        onClose={() => setStep((current) => (current === "close" ? "view" : current))}
-        onConfirm={() => run(() => onClose({}), "view")}
-      />
-      <ReasonDialog
-        open={isNamed && step === "close_early"}
-        title="Close this notice early?"
-        description="The employee hasn't sent an explanation, and the deadline hasn't passed. Your reason will be kept on record."
-        reasonLabel="Reason for early closure"
-        confirmLabel="Close Early"
-        onClose={() => setStep("view")}
-        onConfirm={(reason) => run(() => onClose({ earlyCloseReason: reason }), "view")}
-      />
-      <ReasonDialog
-        open={isNamed && step === "cancel"}
-        title={cancelTitle}
-        description="Are you sure you want to cancel this record? This action cannot be undone."
-        reasonLabel="Cancellation Reason"
-        placeholder="Enter description"
-        confirmLabel="Confirm"
-        cancelLabel="Close"
-        isDestructive
-        onClose={leave}
-        onConfirm={(reason) =>
-          run(() => onCancel({ cancelReason: reason }), "cancelling", () => {
-            leave();
-            toastSaved("Successfully Cancelled!", "The notice has been cancelled.");
-          })
-        }
-      />
+      {staffActions && (
+        <>
+          <ConfirmationDialog
+            open={isNamed && step === "issue"}
+            title="Issue this notice?"
+            description="The employee will be notified, and you can't edit the notice anymore. This can't be undone."
+            confirmLabel="Issue"
+            onClose={() => setStep((current) => (current === "issue" ? "view" : current))}
+            onConfirm={() => run(staffActions.onIssue, "view")}
+          />
+          <ConfirmationDialog
+            open={isNamed && step === "close"}
+            title="Close this notice?"
+            description="You won't be able to make changes after closing it."
+            confirmLabel="Close NTE"
+            onClose={() => setStep((current) => (current === "close" ? "view" : current))}
+            onConfirm={() => run(() => staffActions.onClose({}), "view")}
+          />
+          <ReasonDialog
+            open={isNamed && step === "close_early"}
+            title="Close this notice early?"
+            description="The employee hasn't sent an explanation, and the deadline hasn't passed. Your reason will be kept on record."
+            reasonLabel="Reason for early closure"
+            confirmLabel="Close Early"
+            onClose={() => setStep("view")}
+            onConfirm={(reason) => run(() => staffActions.onClose({ earlyCloseReason: reason }), "view")}
+          />
+          <ReasonDialog
+            open={isNamed && step === "cancel"}
+            title={cancelTitle}
+            description="Are you sure you want to cancel this record? This action cannot be undone."
+            reasonLabel="Cancellation Reason"
+            placeholder="Enter description"
+            confirmLabel="Confirm"
+            cancelLabel="Close"
+            isDestructive
+            onClose={leave}
+            onConfirm={(reason) =>
+              run(() => staffActions.onCancel({ cancelReason: reason }), "cancelling", () => {
+                leave();
+                toastSaved("Successfully Cancelled!", "The notice has been cancelled.");
+              })
+            }
+          />
+        </>
+      )}
     </>
   );
 }

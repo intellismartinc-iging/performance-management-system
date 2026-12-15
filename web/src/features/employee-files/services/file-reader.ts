@@ -12,7 +12,7 @@ import {
   type NteHistoryDto,
   type NteNoticeForSubjectDto,
 } from "@pms/shared-types";
-import type { z } from "zod";
+import { z } from "zod";
 
 import {
   fetchFileEmployees,
@@ -20,6 +20,7 @@ import {
   fetchNotice,
   fetchNoticeHistory,
   fetchNotices,
+  fetchOwnEmployeeProfile,
 } from "@/features/employee-files/api/file-requests";
 import { readApi, type ApiReadResult } from "@/services/api-read";
 
@@ -32,6 +33,11 @@ const isGuid = (value: string) => idSchema.safeParse(value).success;
 
 export function getFileEmployees(): Promise<ApiReadResult<NteEmployeeSummaryDto[]>> {
   return readApi(fetchFileEmployees, nteEmployeeSummarySchema.array());
+}
+
+/** The 202 Files masterlist does not contain its manager. */
+export function getOwnEmployeeId(): Promise<ApiReadResult<string | null>> {
+  return readApi(fetchOwnEmployeeProfile, z.object({ guid: idSchema.nullable() }).nullable().transform((profile) => profile?.guid ?? null));
 }
 
 /**

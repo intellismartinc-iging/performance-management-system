@@ -151,3 +151,32 @@ describe("KPI details, no Archive", () => {
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
   });
 });
+
+it("opens KPI history beside the details and shows an unpublished version first", async () => {
+  const user = userEvent.setup();
+  const currentDetail = detail("published");
+  const versions = [
+    { version: 1, publishedAt: "2025-01-01T04:00:00Z", publishedByName: "Past publisher", isCurrent: false },
+    { version: 2, publishedAt: null, publishedByName: null, isCurrent: true },
+  ];
+  const view = render(<GoalTemplateDetailsView detail={currentDetail} positions={POSITIONS} versions={versions} />);
+
+  await user.click(screen.getByRole("button", { name: "History" }));
+  const panel = screen.getByRole("complementary", { name: "Version History" });
+  expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+    "Version History", "Not published", "Older",
+  ]);
+  const [current, older] = within(panel).getAllByRole("link");
+  expect(current).toHaveAccessibleName(/Version 2/);
+  expect(current).toHaveAttribute("aria-current", "page");
+  expect(within(current!).queryByText(/AM|PM|Jan 1/)).toBeNull();
+  expect(older).toHaveAttribute("href", `/reviews/templates/kpi-goal-template/${ID("01")}?version=1`);
+  expect(within(older!).getByText("Jan 1")).toBeVisible();
+  expect(screen.getByRole("link", { name: "Edit Template" })).toBeVisible();
+
+  const olderDetail = { ...currentDetail, indicators: [{ ...currentDetail.indicators[0]!, name: "Previous delivery rate" }] };
+  view.rerender(<GoalTemplateDetailsView detail={olderDetail} positions={POSITIONS} versions={versions} shownVersion={1} />);
+  expect(screen.getByRole("complementary", { name: "Version History" })).toBe(panel);
+  expect(screen.getByText("Previous delivery rate")).toBeVisible();
+  expect(screen.queryByRole("link", { name: "Edit Template" })).not.toBeInTheDocument();
+});

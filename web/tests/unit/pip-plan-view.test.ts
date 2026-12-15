@@ -84,4 +84,13 @@ describe("the PIP reader", () => {
     const broken = { ...staffRow, createdBy: "not-a-guid", sources: [], weeks: [] };
     expect(planViewSchema.safeParse(broken).success).toBe(false);
   });
+
+  it("parses only numeric summary fields for staff and drops summaries from the employee view", () => {
+    const cycleId = guid(141);
+    const summary = { goalsComponentScore: 3.15, indicatorCount: 3, belowTargetCount: 2 };
+    const evaluationSummaries = { [cycleId]: { ...summary, evidenceJson: { private: true } } };
+    const detail = { sources: [], weeks: [], evaluationSummaries };
+    expect(planViewSchema.parse({ ...staffRow, ...detail }).plan).toHaveProperty("evaluationSummaries", { [cycleId]: summary });
+    expect(planViewSchema.parse({ ...subjectRow, ...detail }).plan).not.toHaveProperty("evaluationSummaries");
+  });
 });

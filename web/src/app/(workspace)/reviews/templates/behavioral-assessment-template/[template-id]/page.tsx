@@ -5,8 +5,7 @@ import { Suspense } from "react";
 import { BehavioralTemplateDetailsSkeleton } from "@/features/review-templates/components/behavioral-template-details-skeleton";
 import { BehavioralTemplateDetailsView } from "@/features/review-templates/components/behavioral-template-details-view";
 import { GoalTemplateNotice } from "@/features/review-templates/components/goal-template-notice";
-import { TemplateVersionHistory, parseTemplateVersion } from "@/features/review-templates/components/template-version-history";
-import { BEHAVIORAL_TEMPLATE_PATH } from "@/constants/behavioral-template-path";
+import { parseTemplateVersion } from "@/features/review-templates/services/template-version";
 import { getBehavioralTemplate, getBehavioralTemplateVersions } from "@/features/review-templates/services/behavioral-template-reader";
 
 export const metadata: Metadata = { title: "Behavioral Assessment Template Details" };
@@ -29,22 +28,12 @@ async function BehavioralTemplateRecord({ params, searchParams }: BehavioralTemp
     return <GoalTemplateNotice kind={result.kind} subject="behavioral assessment templates" />;
   }
 
-  // A new key when the template changes, so the page never keeps the state of an older one.
   return (
     <BehavioralTemplateDetailsView
-      key={`${result.data.template.updatedAt}-${shownVersion ?? ""}`}
+      key={templateId}
       tree={result.data}
       shownVersion={shownVersion}
-      history={
-        history.kind === "ok" && (
-          <TemplateVersionHistory
-            versions={history.data}
-            href={`${BEHAVIORAL_TEMPLATE_PATH}/${templateId}`}
-            shownVersion={shownVersion}
-            widthClass="w-full"
-          />
-        )
-      }
+      versions={history.kind === "ok" ? history.data : undefined}
     />
   );
 }

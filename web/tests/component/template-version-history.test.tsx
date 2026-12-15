@@ -1,7 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import BehavioralTemplatePage from "@/app/(workspace)/reviews/templates/behavioral-assessment-template/[template-id]/page";
-import { TemplateVersionHistory, parseTemplateVersion } from "@/features/review-templates/components/template-version-history";
+import { parseTemplateVersion } from "@/features/review-templates/services/template-version";
 import { getBehavioralTemplate, getBehavioralTemplateVersions } from "@/features/review-templates/services/behavioral-template-reader";
 
 vi.mock("@/features/review-templates/services/behavioral-template-reader", () => ({
@@ -16,67 +17,11 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), notFou
 
 const ID = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
 const versions = [
-  { version: 2, publishedAt: "2026-11-26T02:00:00.000Z", publishedByName: "Lebron James", isCurrent: true },
-  { version: 1, publishedAt: "2026-11-20T02:00:00.000Z", publishedByName: null, isCurrent: false },
+  { version: 2, publishedAt: "2026-12-13T16:30:00.000Z", publishedByName: "Current publisher", isCurrent: true },
+  { version: 1, publishedAt: "2026-12-13T15:59:00.000Z", publishedByName: null, isCurrent: false },
 ];
 
-describe("TemplateVersionHistory", () => {
-  const links = () => within(screen.getByRole("region", { name: "Version history" })).getAllByRole("link");
-
-  it("lists each version with its time and publisher, and links to it", () => {
-    render(<TemplateVersionHistory versions={versions} href="/t/1" />);
-
-    expect(links().map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")])).toEqual([
-      ["Version 2 (current)", "/t/1", "page"],
-      ["Version 1", "/t/1?version=1", null],
-    ]);
-    expect(screen.getByText("Published Nov 26, 2026 by Lebron James")).toBeTruthy();
-    expect(screen.getByText("Published Nov 20, 2026 by Not recorded")).toBeTruthy();
-  });
-
-  // The card is drawn as the section cards of the details: a head over rules, and a row for each version.
-  it("counts the versions, and draws each one as a row that opens, with no underline", () => {
-    render(<TemplateVersionHistory versions={versions} href="/t/1" />);
-
-    const box = screen.getByRole("region", { name: "Version history" });
-    expect(within(box).getByText("2 versions")).toBeTruthy();
-    const rows = within(box).getAllByRole("listitem");
-    expect(rows).toHaveLength(2);
-    for (const [index, row] of rows.entries()) {
-      expect(row).toHaveClass("relative");
-      expect(links()[index]).toHaveClass("after:absolute", "after:inset-0");
-      expect(links()[index]).not.toHaveClass("underline");
-    }
-    expect(within(rows[0]!).getByText("Current")).toBeTruthy();
-    expect(within(rows[1]!).queryByText("Current")).toBeNull();
-  });
-
-  it("says 1 version for one", () => {
-    render(<TemplateVersionHistory versions={[versions[0]!]} href="/t/1" />);
-
-    expect(screen.getByText("1 version")).toBeTruthy();
-  });
-
-  it("takes the form width, unless the page gives it the width of its own column", () => {
-    const box = () => screen.getByRole("region", { name: "Version history" });
-    const { unmount } = render(<TemplateVersionHistory versions={versions} href="/t/1" />);
-    expect(box()).toHaveClass("mx-auto", "w-full", "max-w-pms-form");
-    unmount();
-
-    render(<TemplateVersionHistory versions={versions} href="/t/1" widthClass="w-full" />);
-    expect(box()).toHaveClass("w-full");
-    expect(box()).not.toHaveClass("max-w-pms-form");
-  });
-
-  it("marks the version on the page, and shows nothing without versions", () => {
-    const { unmount } = render(<TemplateVersionHistory versions={versions} href="/t/1" shownVersion={1} />);
-    expect(links()[1]?.getAttribute("aria-current")).toBe("page");
-    unmount();
-
-    render(<TemplateVersionHistory versions={[]} href="/t/1" />);
-    expect(screen.queryByRole("region", { name: "Version history" })).toBeNull();
-  });
-
+describe("parseTemplateVersion", () => {
   it.each([
     ["2", 2],
     ["0", undefined],
@@ -88,7 +33,7 @@ describe("TemplateVersionHistory", () => {
   });
 });
 
-describe("a template page with an older version", () => {
+describe("Behavioral template history", () => {
   const tree = {
     template: {
       templateId: ID, company: "Acme", name: "Quarterly", description: null, category: "general_performance", reviewType: "self",
@@ -98,21 +43,131 @@ describe("a template page with an older version", () => {
     version: null, sections: [], questions: [], options: [],
   };
 
+  async function pageContent(version?: string) {
+    const page = BehavioralTemplatePage({ params: Promise.resolve({ "template-id": ID }), searchParams: Promise.resolve({ version }) });
+    const record = page.props.children;
+    return <>{await record.type(record.props)}</>;
+  }
+
+  async function renderPage(version?: string) {
+    return render(await pageContent(version));
+  }
+
   beforeEach(() => {
+    vi.setSystemTime(new Date("2026-12-14T04:00:00.000Z"));
     vi.mocked(getBehavioralTemplate).mockReset().mockResolvedValue({ kind: "ok", data: tree as never });
     vi.mocked(getBehavioralTemplateVersions).mockReset().mockResolvedValue({ kind: "ok", data: versions });
   });
 
-  it("reads that version, names it, and offers no action", async () => {
-    const page = BehavioralTemplatePage({ params: Promise.resolve({ "template-id": ID }), searchParams: Promise.resolve({ version: "1" }) });
-    const record = page.props.children;
-    render(<>{await record.type(record.props)}</>);
+  afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); });
+
+  it("keeps an older version read-only and offers history navigation", async () => {
+    const user = userEvent.setup();
+    await renderPage("1");
 
     expect(getBehavioralTemplate).toHaveBeenCalledWith(ID, 1);
     // The header names the shown version with the category after it.
     expect(screen.getByText(/^Version 1 · /, { selector: "span" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: /Edit/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Archive" })).toBeNull();
-    expect(screen.getByRole("region", { name: "Version history" })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "History" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await user.click(toggle);
+
+    const panel = screen.getByRole("complementary", { name: "Version History" });
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(toggle).toHaveAttribute("aria-controls", panel.id);
+    const current = within(panel).getByRole("link", { name: /^Version 2/ });
+    expect(within(current).getByText("Version 2")).not.toHaveClass("min-w-0");
+    expect(current).toHaveAttribute("href", `/reviews/templates/behavioral-assessment-template/${ID}`);
+    expect(within(current).getByText("Current Version")).toBeVisible();
+    expect(current).toHaveClass("rounded-pms-control");
+    expect(current).not.toHaveClass("before:bg-primary");
+    expect(current.closest("li")).toHaveClass("px-2");
+    expect(current).not.toHaveAttribute("aria-current");
+    const older = within(panel).getByRole("link", { name: /^Version 1/ });
+    expect(older).toHaveAttribute("href", `/reviews/templates/behavioral-assessment-template/${ID}?version=1`);
+    expect(older).toHaveAttribute("aria-current", "page");
+    expect(older).toHaveClass("before:start-2", "before:bg-primary");
+    expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Version History", "Today", "Yesterday",
+    ]);
+    expect(within(panel).getByText("12:30 AM")).toBeVisible();
+    expect(within(panel).getByText("Not recorded")).toBeVisible();
+
+    expect(within(panel).getByRole("button", { name: "Close" })).toHaveFocus();
+    await user.tab();
+    expect(current).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(panel).not.toBeInTheDocument();
+    expect(toggle).toHaveFocus();
+  });
+
+  it("opens a right-side drawer below lg and returns focus on Escape", async () => {
+    const matchMedia = window.matchMedia.bind(window);
+    vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
+      ...matchMedia(query), matches: query === "(width < 1024px)",
+    }));
+    const user = userEvent.setup();
+    const view = await renderPage();
+    const toggle = screen.getByRole("button", { name: "History" });
+
+    await user.click(toggle);
+    const drawer = await screen.findByRole("dialog", { name: "Version History" });
+    expect(toggle).toHaveAttribute("aria-controls", drawer.id);
+    expect(drawer).toHaveAttribute("data-swipe-direction", "right");
+    const current = within(drawer).getByRole("link", { name: /^Version 2/ });
+    const title = within(current).getByText("Version 2");
+    expect(title).toHaveClass("min-w-0");
+    expect(title.parentElement).toHaveClass("flex-wrap");
+    expect(within(current).getByText("Current Version")).toBeVisible();
+    expect(within(current).getByText("12:30 AM")).toBeVisible();
+    expect(screen.queryByRole("complementary", { name: "Version History" })).toBeNull();
+
+    view.rerender(await pageContent("1"));
+    expect(screen.getByRole("dialog", { name: "Version History" })).toBe(drawer);
+    expect(within(drawer).getByRole("link", { name: /^Version 1/ })).toHaveClass("before:bg-primary");
+    expect(within(drawer).getByRole("link", { name: /^Version 2/ })).not.toHaveClass("before:bg-primary");
+
+    view.rerender(await pageContent());
+    expect(screen.getByRole("dialog", { name: "Version History" })).toBe(drawer);
+    expect(within(drawer).getByRole("link", { name: /^Version 2/ })).toHaveClass("before:bg-primary");
+    expect(within(drawer).getByRole("link", { name: /^Version 2/ })).toHaveAttribute("aria-current", "page");
+
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(toggle).toHaveFocus();
+  });
+
+  it("omits History when the existing read is denied or has no versions", async () => {
+    vi.mocked(getBehavioralTemplateVersions)
+      .mockResolvedValueOnce({ kind: "forbidden" })
+      .mockResolvedValueOnce({ kind: "ok", data: [] });
+    await renderPage();
+    await renderPage();
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
+  });
+  it("groups Monday through Sunday in Manila and orders timestamps newest first", async () => {
+    vi.setSystemTime(new Date("2026-12-16T03:00:00Z"));
+    vi.mocked(getBehavioralTemplateVersions).mockResolvedValue({ kind: "ok", data: [
+      { version: 1, publishedAt: "2026-12-06T15:59:00Z", publishedByName: null, isCurrent: false },
+      { version: 2, publishedAt: "2026-12-06T16:00:00Z", publishedByName: null, isCurrent: false },
+      { version: 3, publishedAt: "2026-12-13T16:00:00Z", publishedByName: null, isCurrent: false },
+      { version: 4, publishedAt: "2026-12-14T01:30:00+08:00", publishedByName: null, isCurrent: true },
+    ] });
+    const user = userEvent.setup();
+    await renderPage();
+    await user.click(screen.getByRole("button", { name: "History" }));
+    const panel = screen.getByRole("complementary", { name: "Version History" });
+
+    expect(within(panel).getAllByRole("heading").map((heading) => heading.textContent)).toEqual([
+      "Version History", "This week", "Last week", "Older",
+    ]);
+    expect(within(panel).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      `/reviews/templates/behavioral-assessment-template/${ID}`,
+      `/reviews/templates/behavioral-assessment-template/${ID}?version=3`,
+      `/reviews/templates/behavioral-assessment-template/${ID}?version=2`,
+      `/reviews/templates/behavioral-assessment-template/${ID}?version=1`,
+    ]);
   });
 });

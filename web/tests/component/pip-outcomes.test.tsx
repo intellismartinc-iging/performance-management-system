@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AcknowledgeButton } from "@/features/pip/components/acknowledge-button";
 import { AssessForm } from "@/features/pip/components/assess-form";
-import { OutcomePanel } from "@/features/pip/components/outcome-panel";
+import { PlanRecord } from "@/features/pip/components/plan-record";
 import { ProgressForm } from "@/features/pip/components/progress-form";
 import { ReturnButton } from "@/features/pip/components/return-button";
 
@@ -74,7 +74,7 @@ describe("AssessForm (Pip-010)", () => {
   });
 });
 
-describe("OutcomePanel (Pip-012)", () => {
+describe("PlanRecord (Pip-012)", () => {
   const onClose = vi.fn();
   const onCancel = vi.fn();
 
@@ -85,7 +85,7 @@ describe("OutcomePanel (Pip-012)", () => {
 
   it("closes an active plan with a note, and lists every blocker", async () => {
     const user = userEvent.setup();
-    render(<OutcomePanel state="active" onClose={onClose} onCancel={onCancel} />);
+    render(<PlanRecord title="Improvement Plan" state="active" actions={{ close: onClose, cancel: onCancel }}>{null}</PlanRecord>);
 
     await user.click(screen.getByRole("button", { name: "Close Plan" }));
     await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "All weeks met.");
@@ -98,12 +98,12 @@ describe("OutcomePanel (Pip-012)", () => {
 
   it("cancels an open plan with a reason, and offers no close before the plan starts", async () => {
     const user = userEvent.setup();
-    render(<OutcomePanel state="draft" onClose={onClose} onCancel={onCancel} />);
+    render(<PlanRecord title="Improvement Plan" state="draft" actions={{ cancel: onCancel }}>{null}</PlanRecord>);
 
     expect(screen.queryByRole("button", { name: "Close Plan" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Cancel Plan" }));
     await user.type(within(await screen.findByRole("dialog")).getByRole("textbox"), "Enrolled by mistake.");
-    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel Plan" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Confirm" }));
 
     expect(onCancel).toHaveBeenCalledWith({ cancelReason: "Enrolled by mistake." });
   });

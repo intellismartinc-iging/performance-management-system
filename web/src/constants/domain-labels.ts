@@ -125,7 +125,7 @@ export const PIP_ORIGIN_LABELS = {
 
 /** A week reads pending or active from the date; an assessment writes the result. */
 export const PIP_WEEK_STATUS_LABELS = {
-  pending: "Upcoming",
+  pending: "Pending",
   active: "In Progress",
   completed: "Target Met",
   not_met: "Target Not Met",
