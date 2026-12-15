@@ -20,7 +20,7 @@ The root instructions apply to this workspace.
 
 ## Forms and accessibility
 
-- Use `forms-validation` for form changes when available. Label every input, validate drafts with shared contracts where applicable, and map backend field errors to their inputs. Show unmatched errors at form level.
+- Label every input, validate drafts with shared contracts where applicable, and map backend field errors to their inputs. Show unmatched errors at form level.
 - Preserve keyboard operation, visible focus, touch targets, and accessible error messages.
 - For auth forms, verify successful submission and rejected credentials. Check that field errors stay linked to their inputs and that protected pages still rely on backend authorization.
 
@@ -39,7 +39,7 @@ The root instructions apply to this workspace.
 
 ## Design System
 
-- Use `design-engineering` and `ui-ux-principles` for UI changes when available. Verify relevant viewport sizes, themes, and interaction states.
+- Verify relevant viewport sizes, themes, and interaction states.
 
 - Read [DESIGN.md](DESIGN.md) before you write or change any UI. It records the color, type, layout, surface, motion, and icon tokens, and the contrast proof.
 - The token files are `src/styles/*.css` and `src/app/globals.css`. If `DESIGN.md` and the CSS differ, the CSS wins, and `DESIGN.md` is corrected.

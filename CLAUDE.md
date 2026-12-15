@@ -2,8 +2,8 @@
 
 ## Claude Code
 
-- Replies follow the Reply style section of `AGENTS.md`: tier `full`, inside the action-first shape. The `Caveman` output style, `caveman`, and `adhd-communication-adapter` serve that section: where one of them differs, the section wins.
-- Follow the imported lean-code, security, and package rules. Use the named skills when available and follow the written checks on every checkout.
+- Replies follow the Reply style section of `AGENTS.md`: tier `full`, inside the action-first shape. The `Caveman` output style and `caveman` serve that section: where one of them differs, the section wins.
+- Follow the imported write-less-code, security, and package rules. Use the named skills when available and follow the written checks on every checkout.
 - Outline the blast radius before a change that touches more than one workspace (`web`, `backend`, `packages/*`).
 - When a file passes 300 lines or holds more than one domain and a split is asked for, use the `split-file` skill and follow the Split a large file section of `AGENTS.md`. The skill loads its own reference files.
 - Ask before a destructive command: `git reset --hard`, `git push --force`, `rm -rf`, dropping a table.
