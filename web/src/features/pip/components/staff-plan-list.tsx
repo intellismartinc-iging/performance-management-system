@@ -3,6 +3,7 @@
 import { PIP_STATUSES, type ImprovementPlanListItemDto } from "@pms/shared-types";
 import Link from "next/link";
 
+import { CountUp } from "@/components/atoms/count-up";
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { FILTER_ALL, FilterBar } from "@/components/molecules/filter-bar";
 import { ListingPagination } from "@/components/molecules/listing-pagination";
@@ -10,9 +11,11 @@ import { MetricCard } from "@/components/molecules/metric-card";
 import { TableCard } from "@/components/molecules/table-card";
 import { DataTable } from "@/components/organisms/data-table";
 import { useListMemory } from "@/components/organisms/list-memory";
+import { CARD_HOVER_CLASS } from "@/constants/card-motion";
 import { PAGE_SIZE_OPTIONS } from "@/constants/page-size";
 import { PIP_ORIGIN_LABELS, PIP_STATUS_LABELS, PIP_STATUS_TONES } from "@/constants/domain-labels";
 import { TABLE_NAME_LINK_CLASS } from "@/constants/table-name-link";
+import { planHref } from "@/features/pip/services/planning-links";
 import { titleOf } from "@/features/pip/services/plan-title";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
 
@@ -25,10 +28,9 @@ export const STAFF_METRICS_CLASS = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:gri
 interface StaffPlanListProps {
   plans: readonly ImprovementPlanListItemDto[];
   names: ReadonlyMap<string, string>;
-  listHref: string;
 }
 
-export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
+export function StaffPlanList({ plans, names }: StaffPlanListProps) {
   const [state, change] = useListMemory("pip:staff-register", INITIAL);
   const nameOf = (plan: ImprovementPlanListItemDto) => names.get(plan.employeeId) ?? "Employee";
   const enrollmentOf = (plan: ImprovementPlanListItemDto) =>
@@ -38,10 +40,8 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
   const columns = [
     { id: "employee", heading: "Employee Name", renderCell: (plan: ImprovementPlanListItemDto) => (
       <Link
-        id={`pip-row-${plan.planId}`}
-        href={`${listHref}${listHref.includes("?") ? "&" : "?"}plan=${plan.planId}`}
+        href={planHref(plan.planId)}
         prefetch={false}
-        scroll={false}
         className={TABLE_NAME_LINK_CLASS}
       >
         {nameOf(plan)}
@@ -59,6 +59,12 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
       renderCell: (plan: ImprovementPlanListItemDto) => <StatusBadge label={PIP_STATUS_LABELS[plan.state]} tone={PIP_STATUS_TONES[plan.state]} /> },
   ] as const;
 
+  const counts = [
+    { label: "Awaiting Planning", value: plans.filter((plan) => plan.state === "awaiting_planning").length },
+    { label: "Active Plans", value: plans.filter((plan) => plan.state === "active").length },
+    { label: "Awaiting Assessment", value: plans.filter((plan) => plan.hasWeekAwaitingAssessment).length },
+    { label: "Closed Plans", value: plans.filter((plan) => CLOSED.has(plan.state)).length },
+  ];
   const query = state.query.trim().toLowerCase();
   const matching = plans.filter((plan) =>
     (state.status === FILTER_ALL || plan.state === state.status)
@@ -70,10 +76,9 @@ export function StaffPlanList({ plans, names, listHref }: StaffPlanListProps) {
   return (
     <div className="grid min-w-0 gap-pms-section">
       <div className={STAFF_METRICS_CLASS}>
-        <MetricCard label="Awaiting Planning" value={plans.filter((plan) => plan.state === "awaiting_planning").length} />
-        <MetricCard label="Active Plans" value={plans.filter((plan) => plan.state === "active").length} />
-        <MetricCard label="Awaiting Assessment" value={plans.filter((plan) => plan.hasWeekAwaitingAssessment).length} />
-        <MetricCard label="Closed Plans" value={plans.filter((plan) => CLOSED.has(plan.state)).length} />
+        {counts.map(({ label, value }) => (
+          <MetricCard key={label} label={label} value={<CountUp value={value} />} className={CARD_HOVER_CLASS} />
+        ))}
       </div>
       <FilterBar
         searchLabel="Search plans"

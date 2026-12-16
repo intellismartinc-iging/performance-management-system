@@ -11,7 +11,7 @@ export const SUMMARY_GRID_CLASS =
   "grid min-w-0 grid-cols-1 gap-4 @sm:grid-cols-2 @2xl:grid-cols-4 @2xl:gap-0 @2xl:*:not-first:border-s @2xl:*:not-first:border-border @2xl:*:not-first:ps-4";
 export const SUMMARY_FACT_CLASS = "flex min-w-0 items-center gap-3 py-2";
 
-const TILE = "bg-(--pms-review-active-surface) text-(color:--pms-review-active-ink)";
+const TILE = "bg-(--pms-review-complete-surface) text-(color:--pms-review-complete-ink)";
 
 /** Who the file is about: four facts in equal columns, with dividers from 42rem of card. */
 export function EmployeeFileSummary({ person }: { person: NteEmployeeSummaryDto }) {

@@ -1,3 +1,4 @@
+import { nteNoticeForSubjectSchema } from "@pms/shared-types";
 import { notFound } from "next/navigation";
 
 import { SavedToast } from "@/components/molecules/saved-toast";
@@ -5,7 +6,7 @@ import { getCurrentUser } from "@/features/auth/services/current-user";
 import { EmployeeFileView } from "@/features/employee-files/components/employee-file-view";
 import { FilesNotice } from "@/features/employee-files/components/files-notice";
 import { NoticeDialog } from "@/features/employee-files/components/notice-dialog";
-import { cancelNotice, closeNotice, issueNotice } from "@/features/employee-files/services/file-actions";
+import { cancelNotice, closeNotice, issueNotice, recordNoticeRead, respondToNotice } from "@/features/employee-files/services/file-actions";
 import {
   getFileEmployees,
   getJournalEntries,
@@ -37,6 +38,7 @@ const SAVED: Record<string, { title: string; description: string }> = {
 export async function EmployeeFileContent({ params, searchParams }: EmployeeFileContentProps) {
   const [{ "employee-id": employeeId }, { notice: noticeId, saved }] = await Promise.all([params, searchParams]);
   const [user, employees] = await Promise.all([getCurrentUser(), getFileEmployees()]);
+  if (!user) return <FilesNotice kind="signed_out" />;
   if (employees.kind !== "ok") return <FilesNotice kind={employees.kind} />;
   const person = employees.data.find((row) => row.employeeId === employeeId);
   if (!person) notFound();
@@ -45,16 +47,15 @@ export async function EmployeeFileContent({ params, searchParams }: EmployeeFile
   if (notices.kind !== "ok") return <FilesNotice kind={notices.kind} />;
   if (entries.kind !== "ok") return <FilesNotice kind={entries.kind} />;
   const isAdmin = user?.role === "ADMIN";
-  // HR never writes in their own file, and answers their own notice on its page.
-  const isOwnFile = person.code === user?.employeeCode;
+  const isOwnFile = person.code === user.employeeCode;
   const canAct = isAdmin && !isOwnFile;
   const today = workspaceDay(new Date());
   const flag = typeof saved === "string" && Object.hasOwn(SAVED, saved) ? saved : null;
 
-  const read = typeof noticeId === "string" && !isOwnFile ? await getNotice(noticeId) : null;
+  const read = typeof noticeId === "string" ? await getNotice(noticeId) : null;
   // A notice of another employee never shows over the facts of this one.
   const open = read?.kind === "ok" && read.data.employeeId === employeeId ? read.data : null;
-  const history = open && isAdmin ? await getNoticeHistory(open.noticeId) : null;
+  const history = open && canAct ? await getNoticeHistory(open.noticeId) : null;
 
   return (
     <>
@@ -64,21 +65,26 @@ export async function EmployeeFileContent({ params, searchParams }: EmployeeFile
         entries={entries.data}
         notices={notices.data}
         canAdd={canAct}
-        showsDrafts={isAdmin}
-        isOwnFile={isOwnFile}
+        showsDrafts={canAct}
         today={today}
       />
       {open && (
         <NoticeDialog
           key={open.noticeId}
-          notice={open}
-          canAct={canAct}
-          record={history?.kind === "ok" ? noticeRecordOf(open.issuedBy, history.data, employees.data) : null}
-          today={today}
-          editHref={`${employeeHref(employeeId)}/notices/${open.noticeId}/edit`}
-          onIssue={issueNotice.bind(null, open.noticeId)}
-          onClose={closeNotice.bind(null, open.noticeId)}
-          onCancel={cancelNotice.bind(null, open.noticeId)}
+          // The subject shape drops what only the server reads, such as the id of the issuer.
+          notice={nteNoticeForSubjectSchema.parse(open)}
+          record={history?.kind === "ok" ? noticeRecordOf(open.issuedBy, history.data, employees.data) : undefined}
+          staffActions={canAct ? {
+            today,
+            editHref: `${employeeHref(employeeId)}/notices/${open.noticeId}/edit`,
+            onIssue: issueNotice.bind(null, open.noticeId),
+            onClose: closeNotice.bind(null, open.noticeId),
+            onCancel: cancelNotice.bind(null, open.noticeId),
+          } : undefined}
+          subjectActions={isOwnFile ? {
+            onRead: recordNoticeRead.bind(null, open.noticeId),
+            onRespond: respondToNotice.bind(null, open.noticeId),
+          } : undefined}
         />
       )}
     </>

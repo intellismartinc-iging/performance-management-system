@@ -36,7 +36,7 @@ describe("the dashboard skeleton", () => {
     const real = render(<DashboardBoard dashboard={fullDashboard("employee")} today="2026-12-10" />).container;
     const rowClass = [...real.querySelectorAll("li")].at(-1)!.className;
     const skeleton = render(<DashboardSkeleton />).container;
-    const rows = [...skeleton.querySelectorAll("ul.divide-y > li")];
+    const rows = [...skeleton.querySelectorAll('[data-slot="work-list"] > ul > li')];
 
     expect(rows).toHaveLength(6);
     for (const row of rows) expect(row.className).toBe(rowClass);

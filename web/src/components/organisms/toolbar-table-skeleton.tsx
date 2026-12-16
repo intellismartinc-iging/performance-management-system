@@ -21,18 +21,17 @@ interface ToolbarTableSkeletonProps {
   /** Each row holds a status pill, so its cells are as tall as the register of PIP (measured at 1440 px). */
   hasPills?: boolean;
   hasPager?: boolean;
-  /** A control between the filters and the table, such as an export. */
-  between?: ReactNode;
+  /** The control that stands last in the row of the filters, such as an export. */
+  trailing?: ReactNode;
   /** The gap between the parts, when the real list does not use the default of 1rem. */
   gap?: string;
 }
 
 /** A search with its filters over a table and its pager: the shape of most lists, with the real words. */
-export function ToolbarTableSkeleton({ labels, headings, rows = 10, personColumn, hasSort, hasPills, hasPager = true, between, gap = "gap-4" }: ToolbarTableSkeletonProps) {
+export function ToolbarTableSkeleton({ labels, headings, rows = 10, personColumn, hasSort, hasPills, hasPager = true, trailing, gap = "gap-4" }: ToolbarTableSkeletonProps) {
   return (
     <div className={`grid min-w-0 ${gap}`}>
-      <ListingToolbarSkeleton labels={labels} />
-      {between}
+      <ListingToolbarSkeleton labels={labels} trailing={trailing} />
       <TableCard footer={hasPager && <ListingPaginationSkeleton />}>
         <div className={[hasSort && SORT_HEADER, hasPills && PILL_ROWS].filter(Boolean).join(" ") || undefined}>
           <DataTableSkeleton headings={headings} rows={rows} personColumn={personColumn} hasSort={hasSort} />

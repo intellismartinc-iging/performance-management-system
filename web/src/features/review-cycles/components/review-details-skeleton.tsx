@@ -15,7 +15,7 @@ const GOALS_FRAME_CLASS =
 /** One line of text of a size: the bar is as tall as the line, so it follows the fluid size. */
 const Line = ({ className }: { className: string }) => <Skeleton className={`h-[1lh] ${className}`} />;
 
-function FactsSkeleton() {
+export function FactsSkeleton() {
   return (
     // The grid of `ReviewSummary`: one column, two from the small container, one row from the wide one.
     <div className="@container min-w-0 rounded-pms-card border border-border bg-card p-4">

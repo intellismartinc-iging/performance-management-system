@@ -116,7 +116,7 @@ describe("the employee file skeleton", () => {
     expect(journal.container.querySelectorAll('[data-slot="skeleton-filter"]')).toHaveLength(1);
     journal.unmount();
 
-    const real = render(<NoticeRegister employeeId={guid(27)} rows={[]} showsDrafts isOwnFile={false} />);
+    const real = render(<NoticeRegister employeeId={guid(27)} rows={[]} showsDrafts />);
     const noticeHeadings = headings(real.container);
     real.unmount();
     search.params = new URLSearchParams("tab=nte");
@@ -171,7 +171,7 @@ describe("the PIP form skeletons", () => {
 
     const add = render(<AddWeekSkeleton />);
     expect(labelsOf(add.container)).toEqual(week);
-    expect(screen.getByRole("heading", { level: 1, name: "Add Weekly Section" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Add Weekly Plan" })).toBeTruthy();
     add.unmount();
 
     const planning = render(<PlanningSkeleton />);
@@ -194,10 +194,11 @@ describe("the PIP form skeletons", () => {
     expect(real.slice(0, 2)).toEqual(["Plan Title", "Enrollment Reason"]);
   });
 
-  it("mirror the plan page: its facts, indicators, weekly plan, and history", () => {
+  it("mirrors the plan page overview, evidence, and weekly content", () => {
     render(<PlanSkeleton />);
 
-    for (const title of ["Failed Indicators", "Weekly Plan", "History"]) expect(screen.getByText(title)).toBeTruthy();
+    for (const title of ["Plan Overview", "Source Evaluation Evidence", "Weekly Plan"]) expect(screen.getByText(title)).toBeTruthy();
+    expect(screen.queryByText("History")).toBeNull();
     expect(screen.getByRole("status")).toHaveClass("skeleton-reveal");
   });
 });
@@ -211,7 +212,7 @@ describe("the loading route of each page", () => {
     ["notice", NoticeLoading, "Notice to Explain"],
     ["PIP enrollment", EnrollLoading, "Manual PIP Enrollment"],
     ["PIP planning", PlanningLoading, "PIP Planning"],
-    ["PIP weekly section", AddWeekLoading, "Add Weekly Section"],
+    ["PIP weekly plan", AddWeekLoading, "Add Weekly Plan"],
     ["PIP plan", PlanLoading, "Improvement Plan"],
   ])("%s shows its real heading and a status region that fades in", (_name, Loading, title) => {
     const { container } = render(asRole("hr", <Loading />));

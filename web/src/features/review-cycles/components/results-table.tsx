@@ -38,14 +38,14 @@ export function ResultsTable({ caption, rows, emptyMessage, context }: ResultsTa
   const department = {
     id: "department",
     label: "Department",
-    allLabel: "All departments",
+    allLabel: "All Departments",
     options: optionsOf(rows.flatMap((row) => row.department ?? [])),
     matches: (row: ResultRowDto, value: string) => row.department === value,
   };
   const cycle = {
     id: "cycle",
     label: "Review Cycle",
-    allLabel: "All cycles",
+    allLabel: "All Review Cycles",
     options: optionsOf(rows.map((row) => row.cycleName)),
     matches: (row: ResultRowDto, value: string) => row.cycleName === value,
   };

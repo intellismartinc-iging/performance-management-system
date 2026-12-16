@@ -14,7 +14,7 @@ export function StatusBadge({ label, tone }: StatusBadgeProps) {
   return (
     <Badge
       variant="outline"
-      className={`h-auto max-w-full shrink rounded-pms-tag border-transparent whitespace-normal ${REVIEW_TONE_INK_CLASS[tone]} ${REVIEW_TONE_SURFACE_CLASS[tone]}`}
+      className={`h-auto max-w-full shrink rounded-pms-tag whitespace-normal ${REVIEW_TONE_INK_CLASS[tone]} ${REVIEW_TONE_SURFACE_CLASS[tone]}`}
     >
       {/* The size sits on its own element: the class merger reads it as a color and drops one of the two. */}
       <span className="text-pms-label">{label}</span>

@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode, type RefObject } from "react";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { LeaveGuardProvider } from "@/components/molecules/guarded-link";
 import { PageHeader } from "@/components/molecules/page-header";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { BackLink } from "@/features/employee-files/components/back-link";
+import { FILES_BACK_LABEL } from "@/features/employee-files/components/files-page-frame";
 import { RECORD_CARD_CLASS, RECORD_FIELDS_CLASS, RECORD_FORM_CLASS } from "@/features/employee-files/components/record-form-classes";
 import { useUnsavedChangesWarning } from "@/hooks/use-unsaved-changes-warning";
 
@@ -50,7 +51,7 @@ export function RecordFormShell({ formRef, title, description, submitLabel, back
           onSubmit();
         }}
       >
-        <BackLink href={backHref} />
+        <BackLink href={backHref} label={FILES_BACK_LABEL} />
         <PageHeader
           title={title}
           description={description}

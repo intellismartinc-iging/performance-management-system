@@ -20,6 +20,41 @@
 }
 
 /*
+ * Reduced motion drops the slide, zoom, and turn of the overlays (tw-animate-css reads these in its
+ * keyframes) and keeps their fade. Outside any layer, so it wins over the utility classes.
+ */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    --tw-enter-translate-x: initial;
+    --tw-enter-translate-y: initial;
+    --tw-enter-scale: initial;
+    --tw-enter-rotate: initial;
+    --tw-exit-translate-x: initial;
+    --tw-exit-translate-y: initial;
+    --tw-exit-scale: initial;
+    --tw-exit-rotate: initial;
+  }
+}
+
+/*
+ * Content fades in as it takes its place, in place of a snap. Opacity only, so nothing moves and no
+ * box becomes the frame of a fixed child. The mark sits on a page box and works on its children, so a
+ * refetch that keeps a child does not fade it again. A header stays, and a waiting skeleton has its
+ * own reveal. Reduced motion keeps this short fade.
+ */
+@keyframes pms-fade-reveal {
+  from {
+    opacity: 0;
+  }
+}
+
+@utility fade-reveal {
+  & > :where(:not(.skeleton-reveal, header, [data-slot="record-header"], [data-slot="back-link"])) {
+    animation: pms-fade-reveal var(--pms-motion-tooltip) var(--ease-pms-enter);
+  }
+}
+
+/*
  * A loading state waits before it shows: a load that ends sooner never flashes one. The boxes hold
  * their space the whole time, so the page does not move when it arrives. Reduced motion keeps the
  * pause and drops the fade.

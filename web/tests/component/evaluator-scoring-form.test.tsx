@@ -77,6 +77,7 @@ const openSection = (title: string) => userEvent.setup().click(section(title));
 const NUMBERS = ["1 Never", "2 Rarely", "3 Sometimes", "4 Often", "5 Always"];
 const text = (name: RegExp) => screen.getByRole("textbox", { name });
 const button = (name: string) => screen.getByRole("button", { name });
+const backLink = () => screen.getByRole("link", { name: "Back to Reviews" });
 
 beforeEach(() => {
   push.mockReset();
@@ -466,7 +467,7 @@ describe("EvaluatorScoringForm layout", () => {
     expect(within(body).queryByRole("heading", { name: "Assessment Details" })).toBeNull();
     expect(within(body).queryByRole("complementary", { name: "Review Progress" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Assessment Details" }).closest('[data-slot="sticky-page-header"]')).toContainElement(
-      button("Back to Reviews"),
+      backLink(),
     );
   });
 });
@@ -481,9 +482,9 @@ describe("EvaluatorScoringForm leaving", () => {
   it("goes back to the list at once when nothing changed", async () => {
     renderForm({ initialAnswers: COMPLETE });
 
-    await userEvent.setup().click(button("Back to Reviews"));
-
-    expect(push).toHaveBeenCalledWith(BACK);
+    // The link goes by itself: the form only keeps it from going when it has something to ask.
+    expect(backLink()).toHaveAttribute("href", BACK);
+    expect(fireEvent.click(backLink())).toBe(true);
     expect(unloadIsBlocked()).toBe(false);
   });
 
@@ -492,7 +493,7 @@ describe("EvaluatorScoringForm leaving", () => {
     await userEvent.setup().type(text(/Tell us more/), "Draft");
     expect(unloadIsBlocked()).toBe(true);
 
-    await userEvent.setup().click(button("Back to Reviews"));
+    expect(fireEvent.click(backLink())).toBe(false);
     expect(push).not.toHaveBeenCalled();
     await userEvent.setup().click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Discard Changes" }));
 
@@ -505,9 +506,7 @@ describe("EvaluatorScoringForm leaving", () => {
     await userEvent.setup().type(text(/Tell us more/), "Steady.  ");
 
     view.rerender(<EvaluatorScoringForm {...view.props} initialAnswers={{ [NOTE]: "Steady." }} />);
-    await userEvent.setup().click(button("Back to Reviews"));
-
-    expect(push).toHaveBeenCalledWith(BACK);
+    expect(fireEvent.click(backLink())).toBe(true);
   });
 });
 
@@ -531,7 +530,7 @@ describe("EvaluatorScoringForm read only", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("button", { name: /Save draft|Submit review/ })).toBeNull();
-    expect(button("Back to Reviews")).toBeTruthy();
+    expect(backLink()).toBeTruthy();
   });
 
   // The panel stays in place for every review that the caller may read, answered or not.

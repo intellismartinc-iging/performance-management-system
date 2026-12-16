@@ -1,5 +1,5 @@
 import type { BehavioralTemplateTreeResponseDto } from "@pms/shared-types";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { BehavioralTemplateDetailsView } from "@/features/review-templates/components/behavioral-template-details-view";
@@ -132,31 +132,26 @@ describe("BehavioralTemplateDetailsView", () => {
     expect(within(optional.parentElement!).queryByText("(required)")).toBeNull();
   });
 
-  // As in the design: the header takes the width of the page, and the cards stand in a column under it.
-  it("lets the header take the page, with the actions at its end, over a centered column of cards", () => {
-    render(<BehavioralTemplateDetailsView tree={tree("published")} history={<p>History here</p>} />);
+  it("keeps the history action in the header and the panel beside the scrollable cards", () => {
+    render(<BehavioralTemplateDetailsView tree={tree("published")} versions={[
+      { version: 1, publishedAt: null, publishedByName: null, isCurrent: true },
+    ]} />);
 
     const header = screen.getByRole("heading", { level: 1 }).closest('[data-slot="record-header"]') as HTMLElement;
     expect(header).toHaveClass("flex", "justify-between");
-    expect(within(header).getByRole("link", { name: /back to behavioral assessment templates/i })).toBeTruthy();
-    expect(within(header).getByRole("link", { name: "Edit Template" })).toBeTruthy();
+    expect(within(header).getByRole("link", { name: /back to behavioral assessment templates/i })).toBeVisible();
+    expect(within(header).getByRole("link", { name: "Edit Template" })).toBeVisible();
     expect(header.closest(".max-w-pms-detail, .max-w-pms-form")).toBeNull();
-    const column = screen.getByRole("region", { name: "Quarterly Performance Review" }).closest('[data-slot="record-body"]') as HTMLElement;
-    expect(column).toHaveClass("mx-auto", "w-full", "max-w-pms-detail");
-    expect(column).toContainElement(screen.getByText("History here"));
-    expect(header).not.toContainElement(column);
-  });
-
-  it("keeps the header in place: only the cards under it scroll", () => {
-    render(<BehavioralTemplateDetailsView tree={tree("published")} history={<p>History here</p>} />);
+    fireEvent.click(within(header).getByRole("button", { name: "History" }));
 
     const body = screen.getByRole("region", { name: "Template details" });
+    const details = within(body).getByRole("region", { name: "Quarterly Performance Review" });
+    const panel = screen.getByRole("complementary", { name: "Version History" });
+    expect(details.closest('[data-slot="record-body"]')).toHaveClass("mx-auto", "w-full", "max-w-pms-detail");
     expect(body).toHaveAttribute("data-slot", "pinned-body");
-    expect(body).toContainElement(screen.getByRole("region", { name: "Quarterly Performance Review" }));
-    expect(body).toContainElement(screen.getByText("History here"));
-    expect(body).not.toContainElement(screen.getByRole("heading", { level: 1 }));
-    expect(body).not.toContainElement(screen.getByRole("link", { name: "Edit Template" }));
-    expect(body.parentElement).toHaveClass("pinned:flex", "pinned:h-full", "pinned:flex-col");
+    expect(body).not.toContainElement(panel);
+    expect(body.parentElement?.nextElementSibling).toBe(panel);
+    expect(header).not.toContainElement(body);
   });
 
   it("has no control to answer with: a details page is read only", () => {

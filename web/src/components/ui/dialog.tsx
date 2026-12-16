@@ -44,15 +44,17 @@ function DialogContent({
   children,
   showCloseButton = true,
   keepMounted = false,
+  overlayClassName,
   ...props
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
   /** Keep content state when another dialog temporarily replaces this one. */
   keepMounted?: boolean
+  overlayClassName?: string
 }) {
   return (
     <DialogPortal keepMounted={keepMounted}>
-      <DialogOverlay className={keepMounted ? "data-closed:hidden" : undefined} />
+      <DialogOverlay className={cn(keepMounted && "data-closed:hidden", overlayClassName)} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(

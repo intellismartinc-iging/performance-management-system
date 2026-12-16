@@ -31,7 +31,7 @@ export const GOAL_CHART_CONFIG = {
  * Not Started takes the lighter divider color. Colors of the design images wait for the designer.
  */
 export const REVIEW_CHART_CONFIG = {
-  not_started: { label: EVALUATION_STATUS_LABELS.not_started, color: "var(--pms-divider)" },
+  not_started: { label: EVALUATION_STATUS_LABELS.not_started, color: REVIEW_TONE_ACCENT_COLOR.neutral },
   in_progress: review("in_progress"),
   submitted: review("submitted"),
   completed: review("completed"),

@@ -12,6 +12,6 @@ export const DASHBOARD_FILTER_CLASS = "w-44";
 /** The body of a work list: the room of three rows, however many the data has. */
 export const DASHBOARD_LIST_BODY_CLASS = "flex min-h-64 flex-1 flex-col";
 /** The rows of the two work lists. */
-export const DASHBOARD_LIST_CLASS = "-mx-2 grid divide-y divide-border";
+export const DASHBOARD_LIST_CLASS = "-mx-2 grid";
 export const DASHBOARD_ROW_CLASS =
-  "flex items-center justify-between gap-3 rounded-pms-control px-2 py-3 transition-colors duration-(--pms-motion-feedback) hover:bg-muted";
+  "flex items-center justify-between gap-3 border-b border-border px-2 py-3 transition-colors duration-(--pms-motion-feedback) hover:bg-muted";

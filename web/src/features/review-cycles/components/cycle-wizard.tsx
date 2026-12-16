@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowLeftIcon } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import type { ReviewCycleOptionsDto, ReviewCycleReadinessDto } from "@pms/shared-types";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
 import { PageHeader } from "@/components/molecules/page-header";
 import { CycleManage } from "@/features/review-cycles/components/cycle-manage";
@@ -132,19 +131,16 @@ export function CycleWizard({ options, edit, onSave, backHref }: CycleWizardProp
     .map(([, text]) => text);
 
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-pms-dashboard gap-pms-section px-pms-gutter">
-      <Link
+    <div className="fade-reveal mx-auto grid w-full min-w-0 max-w-pms-dashboard gap-pms-section px-pms-gutter">
+      <BackLink
         href={backHref}
-        className="inline-flex min-h-pms-touch w-fit items-center gap-2 rounded-pms-control text-pms-body text-primary"
+        label="Back to Cycles"
         onClick={(event) => {
           if (!isDirty) return;
           event.preventDefault();
           setIsLeaving(true);
         }}
-      >
-        <ArrowLeftIcon aria-hidden="true" className="size-pms-icon-control" />
-        Back to Cycles
-      </Link>
+      />
       <PageHeader
         title={edit ? "Edit Review Cycle" : "Create Review Cycle"}
         description="Configure position-based performance indicators, behavioral assessments, and the assessment sequence."

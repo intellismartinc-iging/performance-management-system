@@ -18,6 +18,6 @@ The root instructions apply to this workspace.
 
 ## Authorization and data
 
-- Enforce authorization at the API boundary. Apply `auth-architecture` to auth and session changes when available.
+- Enforce authorization at the API boundary.
 - Use transactions for multi-step PostgreSQL writes, parameterize queries, and avoid N+1 access.
 - Follow the root security review workflow when completing a module. Coordinate backend changes with the module owner before merge.

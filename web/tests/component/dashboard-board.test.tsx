@@ -128,10 +128,22 @@ describe("a dashboard with work", () => {
     expect(lists).not.toHaveClass("grow");
   });
 
+  // A rounded row bends its line at both ends and reads as a card. Each row draws its own straight line.
+  it.each(["Next Actions", "Upcoming Deadlines"])("separates the rows of %s with straight lines, the last one too", (name) => {
+    draw(fullDashboard("hr"));
+    const rows = within(panel(name)).getAllByRole("listitem");
+
+    for (const row of rows) {
+      expect(row).toHaveClass("border-b", "border-border");
+      expect(row.className).not.toContain("rounded");
+    }
+    expect(rows[0]!.parentElement!.className).not.toContain("divide-");
+  });
+
   it("draws each distance as a blue pill", () => {
     draw(fullDashboard("manager"));
 
-    expect(within(panel("Upcoming Deadlines")).getByText("Tomorrow")).toHaveClass("bg-(--pms-review-active-surface)");
+    expect(within(panel("Upcoming Deadlines")).getByText("Tomorrow")).toHaveClass("bg-(--pms-review-complete-surface)");
   });
 
   it("shows a department whose name is also a word of the language", () => {

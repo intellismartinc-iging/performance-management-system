@@ -11,6 +11,8 @@ interface ListingToolbarProps {
   onSearchChange: (value: string) => void;
   filters?: ReactNode;
   onClear?: () => void;
+  /** What stands last, after the filters: an export, for example. */
+  trailing?: ReactNode;
 }
 
 export function ListingToolbar({
@@ -19,6 +21,7 @@ export function ListingToolbar({
   onSearchChange,
   filters,
   onClear,
+  trailing,
 }: ListingToolbarProps) {
   return (
     <div className="flex w-full min-w-0 flex-wrap items-start gap-2">
@@ -42,6 +45,7 @@ export function ListingToolbar({
             Clear Filters
           </Button>
         )}
+        {trailing}
       </div>
     </div>
   );
@@ -56,10 +60,12 @@ interface ListingToolbarSkeletonProps {
   labels?: readonly string[];
   /** A control that is not a select stands after the filters (a date range, 16rem wide). */
   hasExtra?: boolean;
+  /** The place of the control that stands last, as `trailing` does in the real toolbar. */
+  trailing?: ReactNode;
 }
 
 /** Search field at the start and filter selects at the end, each of touch height. */
-export function ListingToolbarSkeleton({ filters = 2, labels, hasExtra = false }: ListingToolbarSkeletonProps) {
+export function ListingToolbarSkeleton({ filters = 2, labels, hasExtra = false, trailing }: ListingToolbarSkeletonProps) {
   return (
     <div
       aria-hidden="true"
@@ -80,6 +86,7 @@ export function ListingToolbarSkeleton({ filters = 2, labels, hasExtra = false }
               <Skeleton key={index} className="h-pms-touch w-full rounded-pms-control sm:w-48" />
             ))}
         {hasExtra && <Skeleton className="h-pms-touch w-full rounded-pms-control sm:w-64" />}
+        {trailing}
       </div>
     </div>
   );

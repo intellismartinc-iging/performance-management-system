@@ -7,15 +7,15 @@ import { REVIEW_TONE_INK_CLASS, REVIEW_TONE_SURFACE_CLASS } from "@/constants/re
 const REQUIRED_RULE = "Complete all required questions before submitting.";
 
 const TILES = {
-  answered: { icon: CircleCheckIcon, word: "Answered", tone: "complete", mark: "fill-(--pms-review-complete-accent)", edge: "border-(--pms-review-complete-accent)/30" },
-  unanswered: { icon: CircleAlertIcon, word: "Unanswered", tone: "queued", mark: "fill-(--pms-review-queued-accent)", edge: "border-(--pms-review-queued-accent)/30" },
+  answered: { icon: CircleCheckIcon, word: "Answered", tone: "complete", mark: "fill-(--pms-review-complete-accent)" },
+  unanswered: { icon: CircleAlertIcon, word: "Unanswered", tone: "active", mark: "fill-(--pms-review-active-accent)" },
 } as const;
 
 /** One count with its mark: the word says what the color says. */
 function Tile({ kind, value }: { kind: keyof typeof TILES; value: number }) {
-  const { icon: Icon, word, tone, mark, edge }: { icon: LucideIcon } & (typeof TILES)[keyof typeof TILES] = TILES[kind];
+  const { icon: Icon, word, tone, mark }: { icon: LucideIcon } & (typeof TILES)[keyof typeof TILES] = TILES[kind];
   return (
-    <li className={`grid min-w-0 justify-items-center gap-1 rounded-pms-control border p-3 text-center ${edge} ${REVIEW_TONE_SURFACE_CLASS[tone]} ${REVIEW_TONE_INK_CLASS[tone]}`}>
+    <li className={`grid min-w-0 justify-items-center gap-1 rounded-pms-control border p-3 text-center ${REVIEW_TONE_SURFACE_CLASS[tone]} ${REVIEW_TONE_INK_CLASS[tone]}`}>
       <Icon aria-hidden="true" className={`size-6 text-card ${mark}`} />
       <span className="text-pms-section-title tabular-nums">{value}</span>
       <span className="text-pms-label">{word}</span>
@@ -64,8 +64,8 @@ export function ReviewCompletion({ answered, required, title, note, children }: 
         <Tile kind="unanswered" value={required - answered} />
       </ul>
       {words && (
-        <p className={`flex items-start gap-2 rounded-pms-control border border-(--pms-review-active-accent)/30 p-3 text-pms-label ${REVIEW_TONE_SURFACE_CLASS.active} ${REVIEW_TONE_INK_CLASS.active}`}>
-          <InfoIcon aria-hidden="true" className="mt-px size-4 shrink-0 fill-(--pms-review-active-ink) text-card" />
+        <p className={`flex items-start gap-2 rounded-pms-control border p-3 text-pms-label ${REVIEW_TONE_SURFACE_CLASS.complete} ${REVIEW_TONE_INK_CLASS.complete}`}>
+          <InfoIcon aria-hidden="true" className="mt-px size-4 shrink-0 fill-(--pms-review-complete-ink) text-card" />
           {words}
         </p>
       )}

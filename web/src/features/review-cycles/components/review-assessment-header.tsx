@@ -7,8 +7,7 @@ import { StatusBadge } from "@/components/atoms/status-badge";
 import { GuardedLink } from "@/components/molecules/guarded-link";
 import { SectionCard } from "@/components/molecules/section-card";
 import { buttonVariants } from "@/components/ui/button";
-import { ASSESSMENT_LABELS, EVALUATION_STATUS_LABELS } from "@/constants/domain-labels";
-import type { ReviewTone } from "@/constants/review-tones";
+import { ASSESSMENT_LABELS, EVALUATION_STATUS_LABELS, EVALUATION_STATUS_TONES } from "@/constants/domain-labels";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
 
 type Stage = ReviewDetailDto["stages"][number];
@@ -23,16 +22,7 @@ function activeIndexOf(stages: readonly Stage[]): number {
   return open === -1 ? stages.length - 1 : open;
 }
 
-/** Finished is green and waiting is amber, as in the design. The lists keep their own mapping. */
-const STAGE_TONES = {
-  locked: "neutral",
-  not_started: "queued",
-  in_progress: "active",
-  submitted: "complete",
-  completed: "complete",
-} as const satisfies Record<EvaluationStatus, ReviewTone>;
-
-type StageTone = (typeof STAGE_TONES)[EvaluationStatus];
+type StageTone = (typeof EVALUATION_STATUS_TONES)[EvaluationStatus];
 
 /*
  * Written whole, for Tailwind. A light wash of the accent of the tone: the pastel surfaces carry dark ink
@@ -41,7 +31,7 @@ type StageTone = (typeof STAGE_TONES)[EvaluationStatus];
 const CARD_TONE_CLASS = {
   neutral: "border-(--pms-review-neutral-accent)/40 bg-(--pms-review-neutral-accent)/10",
   // The pale badge of this tone is nearly the wash itself: the card stays plain, so that the badge shows.
-  active: "border-(--pms-review-active-border) bg-card",
+  active: "border-(color:--pms-stage-active-border) bg-card",
   queued: "border-(--pms-review-queued-accent)/40 bg-(--pms-review-queued-accent)/10",
   complete: "border-(--pms-review-complete-accent)/40 bg-(--pms-review-complete-accent)/10",
 } as const satisfies Record<StageTone, string>;
@@ -55,7 +45,7 @@ const MARK_TONE_CLASS = {
 
 /** A finished stage shows a check and any other one its place in the order. The active one is blue. */
 function StageMark({ stage, position, isActive }: { stage: Stage; position: number; isActive: boolean }) {
-  const skin = isActive ? "border-transparent bg-primary text-primary-foreground" : MARK_TONE_CLASS[STAGE_TONES[stage.state]];
+  const skin = isActive ? "border-transparent bg-primary text-primary-foreground" : MARK_TONE_CLASS[EVALUATION_STATUS_TONES[stage.state]];
   return (
     <span className={`grid size-7 shrink-0 place-items-center rounded-full border text-pms-label tabular-nums ${skin}`}>
       {isFinished(stage) ? <CheckIcon aria-hidden="true" className="size-4" /> : position}
@@ -74,7 +64,7 @@ function StageStatus({ stage }: { stage: Stage }) {
       </span>
     );
   }
-  return <StatusBadge label={label} tone={STAGE_TONES[stage.state]} />;
+  return <StatusBadge label={label} tone={EVALUATION_STATUS_TONES[stage.state]} />;
 }
 
 /*
@@ -102,7 +92,7 @@ function StageCards({ stages, hrefOf }: { stages: ReviewDetailDto["stages"]; hre
             const isActive = index === activeIndex;
             // A stage in progress is drawn by its tone (a white card, the blue border): that is the active look. Any
             // other active stage takes the primary color. The hairline keeps a pale pill a pill on any card.
-            const look = isActive && stage.state !== "in_progress" ? "border-primary bg-primary/5" : CARD_TONE_CLASS[STAGE_TONES[stage.state]];
+            const look = isActive && stage.state !== "in_progress" ? "border-primary bg-primary/5" : CARD_TONE_CLASS[EVALUATION_STATUS_TONES[stage.state]];
             const cardClass = `flex min-w-0 flex-1 items-start gap-2 rounded-pms-control border p-3 [&_[data-slot=badge]]:border-current/25 ${layout.card} ${look}`;
             const content = (
               <>
@@ -125,7 +115,7 @@ function StageCards({ stages, hrefOf }: { stages: ReviewDetailDto["stages"]; hre
                 )}
                 {/* A locked stage has nothing to read yet, so it is no link. */}
                 {stage.assignmentId && !stage.isCurrent && stage.state !== "locked" ? (
-                  <GuardedLink href={hrefOf(stage.assignmentId)} className={`${cardClass} hover:border-primary`}>
+                  <GuardedLink href={hrefOf(stage.assignmentId)} className={`${cardClass} transition-colors duration-(--pms-motion-feedback) hover:border-primary`}>
                     {content}
                   </GuardedLink>
                 ) : (

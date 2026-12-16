@@ -19,21 +19,6 @@ export function formatWorkspaceDateTimeShort(value: string | null): string {
   return value ? new Date(value).toLocaleString("en-PH", { timeZone: WORKSPACE_TIME_ZONE, dateStyle: "short", timeStyle: "short" }) : "Not set";
 }
 
-export function formatWorkspaceDateTimeLong(value: string | null): string {
-  return value ? new Date(value).toLocaleString("en-PH", { timeZone: WORKSPACE_TIME_ZONE, dateStyle: "long", timeStyle: "long" }) : "Not set";
-}
-
-export function formatWorkspaceDateTimeWithSeconds(value: string | null): string {
-  return value ? new Date(value).toLocaleString("en-PH", { timeZone: WORKSPACE_TIME_ZONE, dateStyle: "medium", timeStyle: "medium" }) : "Not set";
-}
-
-export function formatWorkspaceDateTimeWithMilliseconds(value: string | null): string {
-  return value ? new Date(value).toLocaleString("en-PH", { timeZone: WORKSPACE_TIME_ZONE, dateStyle: "medium", timeStyle: "medium", fractionalSecondDigits: 3 }) : "Not set";
-}
-
-export function formatWorkspaceDateTimeWithTimezone(value: string | null): string {
-  return value ? new Date(value).toLocaleString("en-PH", { timeZone: WORKSPACE_TIME_ZONE, dateStyle: "medium", timeStyle: "medium", timeZoneName: "short" }) : "Not set";
-}
 /** `en-CA` writes a day as YYYY-MM-DD, as a date input and a date column hold it. */
 const WORKSPACE_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: WORKSPACE_TIME_ZONE });
 

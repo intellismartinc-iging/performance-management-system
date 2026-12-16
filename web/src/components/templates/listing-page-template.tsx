@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { BackLink } from "@/components/molecules/back-link";
 import { ListingPaginationSkeleton } from "@/components/molecules/listing-pagination";
 import { ListingToolbarSkeleton } from "@/components/molecules/listing-toolbar";
 import {
@@ -21,6 +22,8 @@ interface ListingPageTemplateProps {
   actions?: ReactNode;
   /** The list has tabs: they stay in place with the header, and the list scrolls what is under them. */
   hasTabs?: boolean;
+  /** A way back to the page that leads here, over the header. */
+  back?: { href: string; label: string };
   children: ReactNode;
 }
 
@@ -29,15 +32,26 @@ export function ListingPageTemplate({
   description,
   actions,
   hasTabs = false,
+  back,
   children,
 }: ListingPageTemplateProps) {
+  const header = <PageHeader title={title} description={description} actions={actions} />;
   return (
     <div className={PAGE_CLASS}>
-      <PageHeader title={title} description={description} actions={actions} />
-      {hasTabs ? (
-        <div className={`min-w-0 ${PINNED_STACK_CLASS}`}>{children}</div>
+      {back ? (
+        <div data-slot="record-header" className="grid min-w-0 gap-1">
+          <BackLink href={back.href} label={back.label} />
+          {header}
+        </div>
       ) : (
-        <PinnedBody label={`${title} content`}>{children}</PinnedBody>
+        header
+      )}
+      {hasTabs ? (
+        <div className={`fade-reveal min-w-0 ${PINNED_STACK_CLASS}`}>{children}</div>
+      ) : (
+        <PinnedBody label={`${title} content`} className="fade-reveal">
+          {children}
+        </PinnedBody>
       )}
     </div>
   );

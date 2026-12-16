@@ -123,8 +123,8 @@ export class NteNoticesController {
 
   @Get(':id/history')
   @UseGuards(AdminRoleGuard)
-  @ApiOperation({ summary: 'the audit events of a notice, oldest first (HR)' })
-  @ApiNotFoundResponse({ description: 'no notice of your company', type: ApiErrorResponseDto })
+  @ApiOperation({ summary: "audit events of another employee's notice, oldest first (HR)" })
+  @ApiNotFoundResponse({ description: 'the notice is missing, belongs to another company, or is about you', type: ApiErrorResponseDto })
   history(@Param('id', ParseGuidPipe) id: string, @Req() req: AuthedRequest) {
     return this.service.history(req.user.userId, id);
   }

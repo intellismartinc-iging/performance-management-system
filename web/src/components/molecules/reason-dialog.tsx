@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import type { RefObject } from "react";
 import { XIcon } from "lucide-react";
 
 import {
@@ -37,6 +38,7 @@ interface ReasonDialogProps {
   isDestructive?: boolean;
   /** Smallest reason length after trimming. Defaults to 1. */
   minLength?: number;
+  finalFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onConfirm: (reason: string) => void;
 }
@@ -52,6 +54,7 @@ export function ReasonDialog({
   minLength = 1,
   placeholder,
   isDestructive = false,
+  finalFocus,
   onClose,
   onConfirm,
 }: ReasonDialogProps) {
@@ -62,7 +65,7 @@ export function ReasonDialog({
         if (!next) onClose();
       }}
     >
-      <DialogContent showCloseButton={false} className={`${DIALOG_BOX_CLASS} sm:max-w-md`}>
+      <DialogContent finalFocus={finalFocus} showCloseButton={false} className={`${DIALOG_BOX_CLASS} sm:max-w-md`}>
         {/* Remounts on each open, so the draft never leaks between uses. */}
         {open && (
           <ReasonForm
@@ -94,7 +97,7 @@ function ReasonForm({
   isDestructive,
   onClose,
   onConfirm,
-}: Omit<ReasonDialogProps, "open"> & {
+}: Omit<ReasonDialogProps, "open" | "finalFocus"> & {
   reasonLabel: string;
   cancelLabel: string;
   minLength: number;

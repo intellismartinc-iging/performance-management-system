@@ -56,6 +56,8 @@ describe("GoalsContent", () => {
     ]);
     expect(within(rows[0] as HTMLElement).getByText("Waiting for you")).toBeTruthy();
     expect(team.getAllByText("Waiting for you")).toHaveLength(1);
+    // Waiting for an approval is yellow in the designer document, not red.
+    expect(team.getByText("Waiting for you").parentElement).toHaveClass("bg-(--pms-review-active-surface)");
     expect(within(section("Your reports")).getAllByRole("link")).toHaveLength(1);
   });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { noticeRecordOf } from "@/features/employee-files/services/notice-record";
 
@@ -17,7 +17,11 @@ const event = (n: number, action: string, actorId: string, occurredAt: string, r
 });
 
 describe("noticeRecordOf", () => {
+  afterEach(() => vi.useRealTimers());
+
   it("names the issuer, dates the read receipt in Manila time, and words each event", () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-05T04:00:00.000Z"));
     const record = noticeRecordOf(HR, [
       event(1, "created", HR, "2026-11-30T01:00:00.000Z"),
       event(2, "issued", HR, "2026-12-03T01:00:00.000Z"),
@@ -28,13 +32,18 @@ describe("noticeRecordOf", () => {
 
     expect(record.issuedBy).toBe("Maria Angeles");
     expect(record.readReceipt).toBe("Read on Dec 3, 2026 at 10:14 AM");
-    expect(record.entries.map((entry) => entry.title)).toEqual(["Draft Created", "Notice Issued", "Notice Read", "Closed Early", "reopened"]);
-    expect(record.entries[0]?.line).toBe("Nov 30, 2026 by Maria Angeles");
-    expect(record.entries[3]?.reason).toBe("Settled");
-    expect(record.entries[4]?.line).toBe("Dec 5, 2026 by an unknown person");
+    expect(record).toHaveProperty("groups", [
+      { label: "Today", entries: [expect.objectContaining({ title: "reopened", person: "an unknown person", time: "9:00 AM" })] },
+      { label: "Yesterday", entries: [expect.objectContaining({ title: "Closed Early", person: "Maria Angeles", time: "9:00 AM", reason: "Settled" })] },
+      { label: "This week", entries: [
+        expect.objectContaining({ title: "Notice Read", person: "Juan Cruz", time: "Dec 3" }),
+        expect.objectContaining({ title: "Notice Issued", person: "Maria Angeles", time: "Dec 3" }),
+        expect.objectContaining({ title: "Draft Created", person: "Maria Angeles", time: "Nov 30" }),
+      ] },
+    ]);
   });
 
   it("says when no one issued or read the notice", () => {
-    expect(noticeRecordOf(null, [], people)).toEqual({ issuedBy: "Not issued", readReceipt: "Not yet read", entries: [] });
+    expect(noticeRecordOf(null, [], people)).toEqual({ issuedBy: "Not issued", readReceipt: "Not yet read", groups: [] });
   });
 });

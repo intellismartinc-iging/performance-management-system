@@ -1,43 +1,30 @@
 "use client";
 
-import type { ExcludeIndicatorRequestDto, ImprovementPlanSourceDto, PipStatus } from "@pms/shared-types";
+import type { ExcludeIndicatorRequestDto } from "@pms/shared-types";
 import { useState, useTransition } from "react";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { DataTable } from "@/components/organisms/data-table";
 import { TableCard } from "@/components/molecules/table-card";
-import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { Button } from "@/components/ui/button";
 import { ResultAlert } from "@/features/pip/components/result-alert";
 import type { PipActionResult } from "@/features/pip/services/pip-actions";
 import { indicatorName } from "@/features/pip/services/plan-title";
-
-type Source = Pick<
-  ImprovementPlanSourceDto,
-  "sourceId" | "frozenActual" | "frozenTarget" | "unit" | "coveredByWeekId" | "exclusionReason" | "isReferralReviewed" | "indicatorName" | "evaluationName"
->;
+import type { PlanSourceFacts } from "@/features/pip/services/source-facts";
 
 interface PlanningPanelProps {
-  state: PipStatus;
-  inDialog?: boolean;
-  inPlanning?: boolean;
-  sources: readonly Source[];
-  onActivate: () => Promise<PipActionResult>;
+  sources: readonly PlanSourceFacts[];
   onExclude: (sourceId: string, body: ExcludeIndicatorRequestDto) => Promise<PipActionResult>;
   onRestore: (sourceId: string) => Promise<PipActionResult>;
   onReview: (sourceId: string) => Promise<PipActionResult>;
 }
 
-const PLANNING: readonly PipStatus[] = ["awaiting_planning", "draft"];
-
 /**
- * Staff planning of a plan (Pip-006 to Pip-008): coverage of each failed indicator, and the start
- * of the plan. The API checks every rule again and names each blocker.
+ * Staff coverage of each failed indicator. The API checks each source action.
  */
-export function PlanningPanel({ state, inDialog = false, inPlanning = false, sources, onActivate, onExclude, onRestore, onReview }: PlanningPanelProps) {
+export function PlanningPanel({ sources, onExclude, onRestore, onReview }: PlanningPanelProps) {
   const [result, setResult] = useState<PipActionResult | null>(null);
-  const [isStarting, setIsStarting] = useState(false);
   const [excluding, setExcluding] = useState<{ sourceId: string; name: string } | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -49,7 +36,7 @@ export function PlanningPanel({ state, inDialog = false, inPlanning = false, sou
     });
   }
 
-  function sourceActions(source: Source, name: string) {
+  function sourceActions(source: PlanSourceFacts, name: string) {
     return (
       <div className="flex flex-wrap gap-2">
         {!source.coveredByWeekId && !source.exclusionReason && (
@@ -71,71 +58,34 @@ export function PlanningPanel({ state, inDialog = false, inPlanning = false, sou
     );
   }
 
-  const showCoverage = inDialog || inPlanning;
   return (
     <section className="grid gap-4 rounded-pms-card border border-border bg-card p-4" aria-labelledby="plan-planning">
       <h3 id="plan-planning" className="text-pms-section-title">
-        {showCoverage ? "Failed KPI Coverage" : "Planning"}
+        Failed KPI Coverage
       </h3>
       <ResultAlert result={result} />
-      {showCoverage ? (
-        <>
-          <p className="text-pms-label text-muted-foreground">
-            Map each failed indicator to a weekly section or record a reason for excluding it.
-          </p>
-          <TableCard>
-            <DataTable
-              caption="Failed KPI Coverage"
-              rows={sources.map((source, index) => ({ source, name: source.indicatorName ?? indicatorName(index) }))}
-              getRowId={({ source }) => source.sourceId}
-              emptyMessage="No failed indicators."
-              columns={[
-                { id: "indicator", heading: "Failed Indicator", renderCell: ({ name }) => name },
-                ...(inPlanning ? [{ id: "evaluation", heading: "Evaluation", renderCell: ({ source }: { source: Source }) => source.evaluationName ?? "Not recorded" }] : []),
-                { id: "coverage", heading: "Coverage", renderCell: ({ source }) => (
-                  <StatusBadge
-                    label={source.exclusionReason ? "Excluded" : source.coveredByWeekId ? "Covered" : "Unaddressed"}
-                    tone={source.coveredByWeekId ? "complete" : "neutral"}
-                  />
-                ) },
-                { id: "action", heading: "Action", renderCell: ({ source, name }) => sourceActions(source, name) },
-              ]}
-            />
-          </TableCard>
-        </>
-      ) : sources.length > 0 && (
-        <ul className="grid gap-2">
-          {sources.map((source, index) => {
-            const name = indicatorName(index);
-            return (
-              <li key={source.sourceId} className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 last:border-b-0">
-                <p className="text-pms-table">
-                  {name}: actual {source.frozenActual ?? "not recorded"}, target {source.frozenTarget ?? "not recorded"} {source.unit ?? ""}
-                </p>
-                {sourceActions(source, name)}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!showCoverage && PLANNING.includes(state) && (
-        <div>
-          <Button className="min-h-pms-touch" disabled={isPending} onClick={() => setIsStarting(true)}>
-            Start Plan
-          </Button>
-        </div>
-      )}
-      <ConfirmationDialog
-        open={isStarting}
-        title="Start Plan?"
-        description="The employee sees the plan and its weeks from now on, and the weeks can no longer be edited."
-        confirmLabel="Start Plan"
-        onClose={() => setIsStarting(false)}
-        onConfirm={() => {
-          setIsStarting(false);
-          run(onActivate);
-        }}
-      />
+      <p className="text-pms-label text-muted-foreground">
+        Map each failed indicator to a weekly section or record a reason for excluding it.
+      </p>
+      <TableCard>
+        <DataTable
+          caption="Failed KPI Coverage"
+          rows={sources.map((source, index) => ({ source, name: source.indicatorName ?? indicatorName(index) }))}
+          getRowId={({ source }) => source.sourceId}
+          emptyMessage="No failed indicators."
+          columns={[
+            { id: "indicator", heading: "Failed Indicator", renderCell: ({ name }) => name },
+            { id: "evaluation", heading: "Evaluation", renderCell: ({ source }) => source.evaluationName ?? "Not recorded" },
+            { id: "coverage", heading: "Coverage", renderCell: ({ source }) => (
+              <StatusBadge
+                label={source.exclusionReason ? "Excluded" : source.coveredByWeekId ? "Covered" : "Unaddressed"}
+                tone={source.exclusionReason ? "neutral" : source.coveredByWeekId ? "complete" : "active"}
+              />
+            ) },
+            { id: "action", heading: "Action", renderCell: ({ source, name }) => sourceActions(source, name) },
+          ]}
+        />
+      </TableCard>
       <ReasonDialog
         open={excluding !== null}
         title={`Exclude ${excluding?.name ?? "Indicator"}?`}

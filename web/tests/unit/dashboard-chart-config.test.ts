@@ -19,10 +19,11 @@ describe("dashboard chart configs", () => {
     }
   });
 
-  it("uses only existing tokens, and keeps Not Started apart from Locked", () => {
+  it("uses the chart colors of the status families: Not Started and Locked are both gray", () => {
     const colors = [...Object.values(GOAL_CHART_CONFIG), ...Object.values(REVIEW_CHART_CONFIG)].map((entry) => entry.color);
 
-    for (const color of colors) expect(color).toMatch(/^var\(--pms-(review-[a-z]+-accent|divider)\)$/);
-    expect(REVIEW_CHART_CONFIG.not_started.color).not.toBe(REVIEW_CHART_CONFIG.locked.color);
+    for (const color of colors) expect(color).toMatch(/^var\(--pms-review-[a-z]+-accent\)$/);
+    expect(REVIEW_CHART_CONFIG.not_started.color).toBe("var(--pms-review-neutral-accent)");
+    expect(REVIEW_CHART_CONFIG.locked.color).toBe("var(--pms-review-neutral-accent)");
   });
 });

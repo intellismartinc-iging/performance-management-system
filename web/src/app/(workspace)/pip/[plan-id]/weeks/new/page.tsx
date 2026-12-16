@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { AddWeekSkeleton } from "@/features/pip/components/pip-form-skeleton";
 import { PlanningPageContent } from "@/features/pip/components/planning-page-content";
 
-export const metadata: Metadata = { title: "Add Weekly Section" };
+export const metadata: Metadata = { title: "Add Weekly Plan" };
 
 interface AddWeekRouteProps {
   params: Promise<{ "plan-id": string }>;

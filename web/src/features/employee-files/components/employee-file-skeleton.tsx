@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 
+import { BackLinkPlaceholder } from "@/components/molecules/back-link";
 import { ListingPaginationSkeleton } from "@/components/molecules/listing-pagination";
 import { ListingToolbarSkeleton } from "@/components/molecules/listing-toolbar";
 import { PageHeader } from "@/components/molecules/page-header";
@@ -9,7 +10,7 @@ import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { TableCard } from "@/components/molecules/table-card";
 import { DataTableSkeleton } from "@/components/organisms/data-table-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BackLinkPlaceholder } from "@/features/employee-files/components/back-link";
+import { FILES_BACK_LABEL } from "@/features/employee-files/components/files-page-frame";
 import { SUMMARY_CARD_CLASS, SUMMARY_FACT_CLASS, SUMMARY_GRID_CLASS } from "@/features/employee-files/components/employee-file-summary";
 import { EMPLOYEE_FILE_TITLE } from "@/features/employee-files/services/employee-names";
 import { useWorkspaceRole } from "@/hooks/use-workspace-role";
@@ -68,7 +69,7 @@ export function EmployeeFileSkeleton() {
 
   return (
     <SkeletonRegion label="Loading the employee file" className="grid min-w-0 gap-4">
-      <BackLinkPlaceholder />
+      <BackLinkPlaceholder label={FILES_BACK_LABEL} />
       <PageHeader
         title={EMPLOYEE_FILE_TITLE}
         description="Confidential performance and compliance records."

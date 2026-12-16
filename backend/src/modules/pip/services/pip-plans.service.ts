@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import type { CreateManualPlanRequestDto, ImprovementPlanListItemDto } from '@pms/shared-types';
+import type { CreateManualPlanRequestDto, ImprovementPlanDto, ImprovementPlanListItemDto } from '@pms/shared-types';
 import { DataSource, In, type EntityManager, type Repository } from 'typeorm';
 import { writeAudit } from '../../../common/audit/write-audit.js';
 import { AuditEvent } from '../../../common/entities/audit-event.entity.js';
@@ -10,6 +10,7 @@ import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.
 import { EmployeeStatus } from '../../employees/types/employee-status.enum.js';
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
+import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
@@ -18,9 +19,10 @@ import { PipSource } from '../entities/pip-source.entity.js';
 import { PipWeekAssessment } from '../entities/pip-week-assessment.entity.js';
 import { PipWeekUpdate } from '../entities/pip-week-update.entity.js';
 import { PipWeek } from '../entities/pip-week.entity.js';
-import { scopeOf, type ScopeReaders } from '../../202-files/services/file-scope.js';
+import { scopeOf, type FileScope, type ScopeReaders } from '../../202-files/services/file-scope.js';
 import { accessOf, PLAN_NOT_FOUND, type PlanAccess as Access } from './pip-access.js';
 import { dayOf } from '../../review-cycles/services/cycle-facts.js';
+import { readsAfterRelease, UNCHOSEN } from '../../review-cycles/services/result-readers.js';
 
 const isReleasedKpi = (snapshot: EvaluationSnapshot) => Boolean(snapshot.releasedAt) && snapshot.goalsComponentScore != null;
 
@@ -40,7 +42,36 @@ type PlanMetrics = Pick<ImprovementPlanListItemDto,
   'totalWeeks' | 'assessedWeeks' | 'periodStart' | 'periodEnd' | 'referralCount' | 'hasWeekAwaitingAssessment'>;
 type PlanListRow = (PipPlan | PlanForSubject) & PlanMetrics;
 
-export type PlanDetail = (PipPlan | PlanForSubject) & { sources: PipSource[]; weeks: PlanWeekDetail[] };
+export type PlanDetail = (PipPlan | PlanForSubject) & Pick<ImprovementPlanDto, 'evaluationSummaries'>
+  & { sources: PipSource[]; weeks: PlanWeekDetail[] };
+
+async function summariesOf({ manager, plan, scope, results }: {
+  manager: EntityManager;
+  plan: PipPlan;
+  scope: FileScope;
+  results: EvaluationSnapshot[];
+}): Promise<ImprovementPlanDto['evaluationSummaries']> {
+  if (plan.origin !== 'automatic' || results.length === 0) return undefined;
+  const visibility = scope.isAdmin ? [] : await manager.getRepository(CycleResultVisibility).find({
+    where: { cycleId: In(results.map(({ cycleId }) => cycleId)) },
+  });
+  const readersByCycle = new Map(visibility.map((row) => [row.cycleId, row]));
+  const summaries: NonNullable<ImprovementPlanDto['evaluationSummaries']> = {};
+  for (const { cycleId, evidenceJson, goalsComponentScore } of results) {
+    const indicators = evidenceJson?.goals?.indicators;
+    if (goalsComponentScore == null || !Array.isArray(indicators)) continue;
+    if (!scope.isAdmin && !readsAfterRelease({
+      actorId: scope.actorId, employeeId: plan.employeeId, team: scope.team,
+      readers: readersByCycle.get(cycleId) ?? UNCHOSEN,
+    })) continue;
+    summaries[cycleId] = {
+      goalsComponentScore,
+      indicatorCount: indicators.length,
+      belowTargetCount: indicators.filter((indicator) => indicator.isTargetMet === false).length,
+    };
+  }
+  return Object.keys(summaries).length > 0 ? summaries : undefined;
+}
 
 function forSubject(plan: PipPlan): PlanForSubject {
   const { company: _company, createdBy: _createdBy, ...shown } = plan;
@@ -140,14 +171,14 @@ export class PipPlansService {
   }
 
   async get(userId: string, planId: string): Promise<PlanDetail> {
-    const { plan, access } = await this.readable(userId, planId);
+    const { plan, access, scope } = await this.readable(userId, planId);
     const sources = await this.sources.find({ where: { planId } });
     const weeks = await this.weeks.find({ where: { planId }, order: { startDate: 'ASC' } });
     const weekIds = weeks.map((week) => week.weekId);
     const updates = weekIds.length ? await this.updates.find({ where: { weekId: In(weekIds) } }) : [];
     const assessments = weekIds.length ? await this.assessments.find({ where: { weekId: In(weekIds) } }) : [];
     const today = dayOf(new Date());
-    const evidence = access === 'staff' ? await this.withSourceNames(plan, sources) : { sources };
+    const evidence = access === 'staff' ? await this.withSourceEvidence({ plan, sources, scope }) : { sources };
     return {
       ...(access === 'staff' ? plan : forSubject(plan)),
       ...evidence,
@@ -160,13 +191,14 @@ export class PipPlansService {
     };
   }
 
-  private async withSourceNames(plan: PipPlan, sources: PipSource[]) {
+  private async withSourceEvidence({ plan, sources, scope }: { plan: PipPlan; sources: PipSource[]; scope: FileScope }) {
     if (sources.length === 0 && !plan.linkedEvaluationSnapshotId) return { sources };
     return this.dataSource.transaction(async (manager) => {
       const snapshots = manager.getRepository(EvaluationSnapshot);
       const linked = plan.linkedEvaluationSnapshotId
         ? await snapshots.findOne({ where: { snapshotId: plan.linkedEvaluationSnapshotId } }) : null;
-      const cycleIds = [...sources.map(({ cycleId }) => cycleId), ...(linked ? [linked.cycleId] : [])];
+      const sourceCycles = new Set(sources.map(({ cycleId }) => cycleId));
+      const cycleIds = [...sourceCycles, ...(linked ? [linked.cycleId] : [])];
       const cycles = await manager.getRepository(Cycle).find({
         where: { cycleId: In(cycleIds), company: plan.company },
         select: { cycleId: true, name: true },
@@ -178,7 +210,11 @@ export class PipPlansService {
       const results = await snapshots.find({
         where: { participantId: In(participants.map(({ participantId }) => participantId)) },
       });
-      const goals = new Map(results.filter(isReleasedKpi).map(({ cycleId, evidenceJson }) => [cycleId, evidenceJson?.goals?.indicators]));
+      const participantCycles = new Map(participants.map(({ participantId, cycleId }) => [participantId, cycleId]));
+      const released = results.filter((result) => isReleasedKpi(result) && sourceCycles.has(result.cycleId)
+        && participantCycles.get(result.participantId) === result.cycleId);
+      const goals = new Map(released.map(({ cycleId, evidenceJson }) => [cycleId, evidenceJson?.goals?.indicators]));
+      const evaluationSummaries = await summariesOf({ manager, plan, scope, results: released });
       const linkedEvaluationName = linked?.releasedAt && participants.some(({ participantId, cycleId }) =>
         participantId === linked.participantId && cycleId === linked.cycleId) ? names.get(linked.cycleId) ?? null : null;
       return {
@@ -188,6 +224,7 @@ export class PipPlansService {
           indicatorName: goals.get(source.cycleId)?.find(({ indicatorId }) => indicatorId === source.indicatorId)?.name,
         })),
         linkedEvaluationName,
+        ...(evaluationSummaries && { evaluationSummaries }),
       };
     });
   }
@@ -273,12 +310,12 @@ export class PipPlansService {
   }
 
   /** The plan of the caller's company that the caller may read, or 404. */
-  private async readable(userId: string, planId: string): Promise<{ plan: PipPlan; access: Exclude<Access, null> }> {
+  private async readable(userId: string, planId: string) {
     const scope = await scopeOf(this.readers, userId);
     const plan = await this.plans.findOne({ where: { planId, company: scope.company } });
     const access = plan ? accessOf(scope, plan) : null;
     if (!plan || access === null) throw new NotFoundException(PLAN_NOT_FOUND);
-    return { plan, access };
+    return { plan, access, scope };
   }
 
   private async requireActiveEmployee(manager: EntityManager, company: string, employeeId: string): Promise<void> {

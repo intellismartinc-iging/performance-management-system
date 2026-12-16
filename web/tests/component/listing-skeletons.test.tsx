@@ -173,7 +173,7 @@ describe("the 202 Files skeleton", () => {
 
 describe("the PIP skeleton", () => {
   it("shows staff the four counts in the real grid, a search with one filter, the six headings, and a pager", () => {
-    const real = realHeadings(<StaffPlanList plans={[]} names={new Map()} listHref="/pip" />);
+    const real = realHeadings(<StaffPlanList plans={[]} names={new Map()} />);
 
     const { container } = render(asRole("hr", <PipListSkeleton />));
 

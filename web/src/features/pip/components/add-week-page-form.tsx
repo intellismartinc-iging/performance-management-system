@@ -12,6 +12,7 @@ import { ResultAlert } from "@/features/pip/components/result-alert";
 import { planWeek, type PipActionResult } from "@/features/pip/services/pip-actions";
 import { EMPTY_WEEK, editedWeekFields, weekRequestOf, type WeekDraft } from "@/features/pip/services/plan-forms";
 import { indicatorName } from "@/features/pip/services/plan-title";
+import type { PlanSourceFacts } from "@/features/pip/services/source-facts";
 import { withoutProblems } from "@/utils/form-problems";
 
 const NEW_SOURCE = "new-source";
@@ -19,7 +20,7 @@ const NEW_SOURCE = "new-source";
 const CHECK_FIELDS = "Check the highlighted fields.";
 
 interface AddWeekPageFormProps {
-  plan: Pick<ImprovementPlanDto, "planId" | "weeks" | "sources">;
+  plan: Pick<ImprovementPlanDto, "planId" | "weeks"> & { sources: PlanSourceFacts[] };
   employee: string;
   backHref: string;
   selectedFollowUp?: string;
@@ -69,8 +70,8 @@ export function AddWeekPageForm({ plan, employee, backHref, selectedFollowUp }: 
   }
 
   return (
-    <PipFormPage title="Add Weekly Section" description={`${employee} · Existing assessments will be retained.`} backHref={backHref}
-      action={<Button type="submit" form={formId} className="min-h-pms-touch" disabled={isPending || saved || !selection}>Add Weekly Section</Button>}>
+    <PipFormPage title="Add Weekly Plan" description={`${employee} · Existing assessments will be retained.`} backHref={backHref}
+      action={<Button type="submit" form={formId} className="min-h-pms-touch" disabled={isPending || saved || !selection}>Add Weekly Plan</Button>}>
       <form id={formId} noValidate className="grid gap-4"
         onSubmit={(event) => { event.preventDefault(); submit(); }}>
         <ResultAlert result={result} />

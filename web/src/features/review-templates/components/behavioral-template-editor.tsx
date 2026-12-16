@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeftIcon } from "lucide-react";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { ErrorSummary, type ErrorSummaryItem } from "@/components/molecules/error-summary";
 import { PageHeader } from "@/components/molecules/page-header";
 import { UnsavedChangesDialog } from "@/components/molecules/unsaved-changes-dialog";
@@ -150,20 +149,17 @@ export function BehavioralTemplateEditor({
 
   return (
     // The header stays in place. On a wide screen the form scrolls beside the menu, which stays too.
-    <div className="grid w-full min-w-0 gap-6 px-pms-gutter pt-6 pinned:flex pinned:h-full pinned:flex-col pinned:gap-4">
+    <div className="fade-reveal grid w-full min-w-0 gap-6 px-pms-gutter pt-6 pinned:flex pinned:h-full pinned:flex-col pinned:gap-4">
       <div data-slot="record-header" className="grid min-w-0 gap-1">
-        <Link
+        <BackLink
           href={backHref}
-          className="inline-flex min-h-pms-touch w-fit items-center gap-1 rounded-pms-control text-pms-label text-muted-foreground"
+          label={mode === "edit" ? "Back to Template Details" : "Back to Behavioral Assessment Templates"}
           onClick={(event) => {
             if (!isDirty) return;
             event.preventDefault();
             setIsLeaving(true);
           }}
-        >
-          <ChevronLeftIcon aria-hidden="true" className="size-4" />
-          {mode === "edit" ? "Back to Template Details" : "Back to Behavioral Assessment Templates"}
-        </Link>
+        />
         <PageHeader
           title={heading}
           description={purpose}

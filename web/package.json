@@ -20,7 +20,6 @@
     "@hookform/resolvers": "^7.0.5",
     "@pms/shared-types": "workspace:*",
     "@tanstack/react-query": "^5.107.1",
-    "@tanstack/react-table": "^9.3.1",
     "axios": "^1.21.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -43,7 +42,6 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.0",
     "@tailwindcss/turbopack": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
@@ -57,10 +55,8 @@
     "eslint": "catalog:",
     "eslint-config-next": "16.4.5",
     "jsdom": "^31.0.0",
-    "msw": "^3.0.4",
     "tailwindcss": "^4",
     "typescript": "catalog:",
-    "vitest": "^5.1.0",
-    "vitest-axe": "^0.1.0"
+    "vitest": "^5.1.0"
   }
 }

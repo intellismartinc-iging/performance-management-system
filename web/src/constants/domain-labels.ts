@@ -87,9 +87,9 @@ export const NTE_STATUS_LABELS = {
 
 export const NTE_STATUS_TONES = {
   draft: "neutral",
-  issued: "complete",
+  issued: "assigned",
   responded: "queued",
-  closed: "active",
+  closed: "complete",
   cancelled: "alert",
 } as const satisfies Record<NteStatus, ReviewTone>;
 
@@ -110,7 +110,7 @@ export const PIP_STATUS_LABELS = {
 } as const satisfies Record<PipStatus, string>;
 
 export const PIP_STATUS_TONES = {
-  awaiting_planning: "queued",
+  awaiting_planning: "active",
   draft: "neutral",
   active: "active",
   completed: "complete",
@@ -125,7 +125,7 @@ export const PIP_ORIGIN_LABELS = {
 
 /** A week reads pending or active from the date; an assessment writes the result. */
 export const PIP_WEEK_STATUS_LABELS = {
-  pending: "Upcoming",
+  pending: "Pending",
   active: "In Progress",
   completed: "Target Met",
   not_met: "Target Not Met",
@@ -169,15 +169,9 @@ export const PIP_HISTORY_LABELS: Readonly<Record<string, string>> = {
   cancelled: "Plan cancelled",
 };
 
-export const GOAL_STATUS_LABELS = {
-  active: "Active",
-  pending_approval: "Pending Approval",
-  completed: "Completed",
-} as const satisfies Record<GoalStatus, string>;
-
 export const GOAL_STATUS_TONES = {
   active: "active",
-  pending_approval: "queued",
+  pending_approval: "active",
   completed: "complete",
 } as const satisfies Record<GoalStatus, ReviewTone>;
 
@@ -197,7 +191,7 @@ export const ACCOMPLISHMENT_STATUS_LABELS = {
 export const ACCOMPLISHMENT_STATUS_TONES = {
   draft: "neutral",
   submitted: "queued",
-  returned: "alert",
+  returned: "returned",
   verified: "complete",
 } as const satisfies Record<AccomplishmentStatus, ReviewTone>;
 
@@ -303,7 +297,7 @@ export const EMPLOYEE_STATUS_LABELS = {
 } as const satisfies Record<EmployeeStatus, string>;
 
 export const EMPLOYEE_STATUS_TONES = {
-  active: "complete",
+  active: "assigned",
   inactive: "neutral",
 } as const satisfies Record<EmployeeStatus, ReviewTone>;
 
@@ -315,10 +309,10 @@ export const MANAGER_ASSIGNMENT_STATUS_LABELS = {
 } as const satisfies Record<ManagerAssignmentStatus, string>;
 
 export const MANAGER_ASSIGNMENT_STATUS_TONES = {
-  pending: "queued",
-  applied: "complete",
+  pending: "neutral",
+  applied: "assigned",
   blocked: "alert",
-  cancelled: "neutral",
+  cancelled: "alert",
 } as const satisfies Record<ManagerAssignmentStatus, ReviewTone>;
 
 export const GENDER_LABELS = {

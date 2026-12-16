@@ -173,6 +173,24 @@ describe("the sidebar menu", () => {
     expect(within(menu()).getByRole("link", { name: "KPI Goals" })).toHaveAttribute("data-active");
   });
 
+  // One arrow that turns in step with the panel, where two pictures would swap at once.
+  it("turns the arrow of a group as it opens", async () => {
+    const user = renderWorkspace();
+    const reviews = within(menu()).getByRole("button", { name: "Reviews" });
+    const arrow = () => reviews.querySelector('[data-icon^="chevron"]')!;
+
+    expect(arrow()).toHaveAttribute("data-icon", "chevron-right");
+    expect(arrow()).toHaveClass("transition-transform", "duration-(--pms-motion-disclosure)", "motion-reduce:transition-none");
+    expect(arrow()).not.toHaveClass("rotate-90");
+    const before = arrow();
+
+    await user.click(reviews);
+
+    // The same element, or there is nothing to turn.
+    expect(arrow()).toBe(before);
+    expect(arrow()).toHaveClass("rotate-90");
+  });
+
   // The class merger reads a custom size such as text-pms-table as a text color and drops the color.
   it("keeps the text color of each row and writes nested items at 13px", () => {
     usePathname.mockReturnValue("/reviews");

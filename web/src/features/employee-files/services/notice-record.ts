@@ -1,14 +1,14 @@
+import { groupHistoryEntries, type HistoryGroup } from "@/utils/history-groups";
 import { formatWorkspaceDate, formatWorkspaceTime } from "@/utils/workspace-date";
 
 /** What only HR reads about a notice: the issuer, the read receipt, and the events. */
 export interface NoticeRecord {
   issuedBy: string;
   readReceipt: string;
-  entries: { id: string; title: string; line: string; reason: string | null }[];
+  groups: HistoryGroup[];
 }
 
 interface NoticeEvent {
-  eventId: string;
   action: string;
   actorId: string | null;
   occurredAt: string;
@@ -39,11 +39,11 @@ export function noticeRecordOf(
   return {
     issuedBy: issuedBy ? nameOf(issuedBy) : "Not issued",
     readReceipt: read ? `Read on ${formatWorkspaceDate(read.occurredAt)} at ${formatWorkspaceTime(read.occurredAt)}` : "Not yet read",
-    entries: events.map((event) => ({
-      id: event.eventId,
+    groups: groupHistoryEntries(events.map((event) => ({
       title: TITLES[event.action] ?? event.action,
-      line: `${formatWorkspaceDate(event.occurredAt)} by ${nameOf(event.actorId)}`,
-      reason: event.reason ?? null,
-    })),
+      person: nameOf(event.actorId),
+      occurredAt: event.occurredAt,
+      reason: event.reason ?? undefined,
+    })), new Date()),
   };
 }

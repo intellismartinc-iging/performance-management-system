@@ -1,11 +1,15 @@
 "use client";
 
-import { ArrowLeftIcon } from "lucide-react";
 
+import { ScaleIcon, TargetIcon } from "lucide-react";
+
+import { BackLinkPlaceholder } from "@/components/molecules/back-link";
 import { DefinitionGrid } from "@/components/molecules/definition-grid";
 import { FieldSkeleton } from "@/components/molecules/field-skeleton";
 import { InlineSkeleton } from "@/components/molecules/inline-skeleton";
+import { MetricCardSkeleton } from "@/components/molecules/metric-card";
 import { PageHeader } from "@/components/molecules/page-header";
+import { SectionCard } from "@/components/molecules/section-card";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { TableCard } from "@/components/molecules/table-card";
 import { TabsSkeleton } from "@/components/molecules/tabs-skeleton";
@@ -14,7 +18,9 @@ import { ToolbarTableSkeleton } from "@/components/organisms/toolbar-table-skele
 import { FieldDescription, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Skeleton } from "@/components/ui/skeleton";
 import { CYCLE_STATUS_LABELS } from "@/constants/domain-labels";
+import { RESULT_TITLE } from "@/constants/listing-pages";
 import { PINNED_BODY_CLASS, PINNED_STACK_CLASS } from "@/constants/pinned-layout";
+import { FactsSkeleton } from "@/features/review-cycles/components/review-details-skeleton";
 import { CYCLE_READERS } from "@/features/review-cycles/services/result-reader-choices";
 
 const CARD = "grid min-w-0 gap-4 rounded-pms-card border border-border bg-card p-4";
@@ -33,9 +39,12 @@ const SCHEDULE_NOTE =
 /** The terms of the overview tab. A test keeps them equal to `CycleOverview`. */
 const OVERVIEW_TERMS = ["Components", "Cycle Start", "Submission Deadline", "Accomplishment Deadline", "Verification Deadline", "Results", "Anonymous Minimum"] as const;
 const DETAIL_TABS = ["Overview", "Participants", "Progress", "Results", "History"] as const;
-const OVERVIEW_LABELS = ["Overall Performance Rating", "Employee Name", "Position", "Department", "Review Cycle", "Evaluation Period", "Results Visibility"] as const;
-const DIMENSION_LABELS = ["Goals Performance", "Behavioral Performance"] as const;
-const RESULT_CARDS = ["Employee and Evaluation Overview", "Performance Overview", "Goals Performance", "Behavioral Performance Ratings", "Overall Performance Summary"] as const;
+const RESULT_METRICS = ["Overall Performance Rating", "Goals Performance", "Behavioral Performance"] as const;
+const RESULT_CARDS = [
+  { title: "Goals Performance", icon: TargetIcon },
+  { title: "Behavioral Performance Ratings", icon: TargetIcon },
+  { title: "Overall Performance Summary", icon: ScaleIcon },
+] as const;
 
 /** The register of cycles: tabs, a search with three filters, the table with its sort heading, and a pager. */
 export function CycleRegisterSkeleton() {
@@ -85,10 +94,7 @@ function CheckSkeletons({ labels }: { labels: readonly string[] }) {
 export function CycleWizardSkeleton({ isEdit = false }: { isEdit?: boolean }) {
   return (
     <SkeletonRegion label="Loading the cycle form" className="mx-auto grid w-full min-w-0 max-w-pms-dashboard gap-pms-section px-pms-gutter">
-      <span aria-hidden="true" className="inline-flex min-h-pms-touch w-fit items-center gap-2 rounded-pms-control text-pms-body text-primary">
-        <ArrowLeftIcon className="size-pms-icon-control" />
-        Back to Cycles
-      </span>
+      <BackLinkPlaceholder label="Back to Cycles" />
       <PageHeader
         title={isEdit ? "Edit Review Cycle" : "Create Review Cycle"}
         description="Configure position-based performance indicators, behavioral assessments, and the assessment sequence."
@@ -163,11 +169,11 @@ export function ResultsSkeleton() {
   return (
     <SkeletonRegion label="Loading the results" className="grid min-w-0">
       <ToolbarTableSkeleton
-        labels={["All cycles", "All departments"]}
+        labels={["All Review Cycles", "All Departments"]}
         headings={RESULT_HEADINGS}
         personColumn
         hasPills
-        between={
+        trailing={
           <Skeleton aria-hidden="true" className="h-pms-touch w-35 rounded-pms-control">
             <span className="invisible">Export Results</span>
           </Skeleton>
@@ -177,27 +183,32 @@ export function ResultsSkeleton() {
   );
 }
 
-/** One result: the cards of its evidence, with their real titles. */
+/** The way back and the heading of one result. The page shows them at once, outside the waiting boxes. */
+export function ResultHeaderSkeleton() {
+  return (
+    <div data-slot="record-header" className="grid min-w-0 gap-1">
+      <Skeleton data-slot="skeleton-back" aria-hidden="true" className="h-pms-touch w-32 rounded-pms-control" />
+      <PageHeader title={RESULT_TITLE} description={<InlineSkeleton className="w-72 max-w-full" />} />
+    </div>
+  );
+}
+
+/** One result: the facts card, the cards of its numbers, and the cards of its evidence, with their real titles. */
 export function ResultSkeleton() {
   return (
     <SkeletonRegion label="Loading the result" className="grid min-w-0 gap-4">
-      <span className="min-h-pms-touch w-fit text-pms-body text-muted-foreground">
-        <InlineSkeleton className="w-32" />
-      </span>
-      {RESULT_CARDS.map((title, index) => (
-        <section key={title} className={CARD}>
-          <h2 className="text-pms-section-title">{title}</h2>
-          {index === 0 || index === 1 ? (
-            <DefinitionGrid
-              columns={index === 0 ? 3 : 2}
-              items={(index === 0 ? OVERVIEW_LABELS : DIMENSION_LABELS).map((label) => ({ label, value: <Skeleton className="h-[1lh] w-36 max-w-full text-pms-table" /> }))}
-            />
-          ) : (
-            <TableCard>
-              <DataTableSkeleton columnCount={4} rows={2} />
-            </TableCard>
-          )}
-        </section>
+      <FactsSkeleton />
+      <div className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-4">
+        {RESULT_METRICS.map((label) => (
+          <MetricCardSkeleton key={label} label={label} description />
+        ))}
+      </div>
+      {RESULT_CARDS.map(({ title, icon }) => (
+        <SectionCard key={title} title={title} icon={icon}>
+          <TableCard>
+            <DataTableSkeleton columnCount={4} rows={2} />
+          </TableCard>
+        </SectionCard>
       ))}
     </SkeletonRegion>
   );

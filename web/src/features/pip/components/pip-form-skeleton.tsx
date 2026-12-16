@@ -1,17 +1,15 @@
-import { ChevronLeftIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { BackLinkPlaceholder } from "@/components/molecules/back-link";
 import { FieldSkeleton } from "@/components/molecules/field-skeleton";
 import { InlineSkeleton } from "@/components/molecules/inline-skeleton";
 import { PageHeader } from "@/components/molecules/page-header";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { TableCard } from "@/components/molecules/table-card";
 import { DataTableSkeleton } from "@/components/organisms/data-table-skeleton";
-import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ENROLL_PAIR, ENROLL_TEXT, PLAN_DETAILS, WEEK_PAIRS, WEEK_TEXTS } from "@/features/pip/components/pip-form-fields";
 import {
-  PIP_BACK_LINK_CLASS,
   PIP_FORM_BODY_CLASS,
   PIP_FORM_CARD_CLASS,
   PIP_FORM_HEAD_CLASS,
@@ -32,10 +30,7 @@ function PipFormSkeleton({ title, description, backLabel, actionWidth, children 
   return (
     <SkeletonRegion label={`Loading ${title}`} className={PIP_FORM_PAGE_CLASS}>
       <div className={PIP_FORM_HEAD_CLASS}>
-        <span className={buttonVariants({ variant: "ghost", className: PIP_BACK_LINK_CLASS })}>
-          <ChevronLeftIcon aria-hidden="true" />
-          {backLabel}
-        </span>
+        <BackLinkPlaceholder label={backLabel} />
         <PageHeader
           title={title}
           description={description}
@@ -132,7 +127,7 @@ export function PlanningSkeleton() {
 export function AddWeekSkeleton() {
   return (
     <PipFormSkeleton
-      title="Add Weekly Section"
+      title="Add Weekly Plan"
       description={
         <>
           <InlineSkeleton className="w-28" /> · Existing assessments will be retained.

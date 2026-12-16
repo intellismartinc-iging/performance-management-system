@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import type { NteNoticeForSubjectDto } from "@pms/shared-types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NoticeDetail, type NoticeDetailProps } from "@/features/employee-files/components/notice-detail";
+import { NoticeDialog } from "@/features/employee-files/components/notice-dialog";
+import { formatWorkspaceDateTime } from "@/utils/workspace-date";
+
+vi.mock("next/navigation", async () => await import("../utils/search-params"));
 
 const TAKEN = { message: null, fieldErrors: {} };
 const ID = "00000000-0000-0000-0000-000000000231";
@@ -36,19 +39,20 @@ const actions = {
   onRead: vi.fn(),
 };
 
-function renderDetail(props: Partial<NoticeDetailProps> = {}) {
-  render(<NoticeDetail notice={notice()} {...actions} {...props} />);
+function renderDetail(props: { notice?: NteNoticeForSubjectDto } = {}, isNamed = true) {
+  window.history.replaceState(null, "", isNamed ? `/202-files?notice=${ID}` : "/202-files");
+  return render(<NoticeDialog notice={notice()} subjectActions={actions} {...props} />);
 }
 
 beforeEach(() => {
   for (const action of Object.values(actions)) action.mockReset().mockResolvedValue(TAKEN);
 });
 
-describe("NoticeDetail", () => {
+describe("the subject notice dialog", () => {
   it("shows the notice with its status as a word", () => {
     renderDetail();
 
-    expect(screen.getByRole("heading", { name: "Unapproved overtime" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Unapproved overtime" })).toBeVisible();
     expect(screen.getByText("Issued")).toBeVisible();
     expect(screen.getByText("You logged overtime without approval.")).toBeVisible();
   });
@@ -77,6 +81,27 @@ describe("NoticeDetail", () => {
     await waitFor(() => expect(actions.onRespond).toHaveBeenCalledWith({ explanationText: "I was asked to stay." }));
   });
 
+  it("does not send a second receipt when actions refresh while the same notice stays open", () => {
+    const shown = renderDetail();
+    const nextRead = vi.fn().mockResolvedValue(TAKEN);
+    shown.rerender(<NoticeDialog notice={notice({ status: "responded" })} subjectActions={{ ...actions, onRead: nextRead }} />);
+
+    expect(actions.onRead).toHaveBeenCalledTimes(1);
+    expect(nextRead).not.toHaveBeenCalled();
+  });
+
+  it("links a server field error to the explanation box", async () => {
+    actions.onRespond.mockResolvedValue({ message: null, fieldErrors: { explanationText: "Check the explanation." } });
+    renderDetail();
+    const user = userEvent.setup();
+
+    await user.type(screen.getByRole("textbox", { name: "Your explanation" }), "Late bus.");
+    await user.click(screen.getByRole("button", { name: "Submit Explanation" }));
+    await user.click(await screen.findByRole("button", { name: "Submit" }));
+
+    expect(screen.getByRole("textbox", { name: "Your explanation" })).toHaveAccessibleDescription("Check the explanation.");
+  });
+
   it("asks the employee for an explanation before it sends", async () => {
     renderDetail();
     const user = userEvent.setup();
@@ -87,11 +112,30 @@ describe("NoticeDetail", () => {
     expect(actions.onRespond).not.toHaveBeenCalled();
   });
 
-  it("shows the explanation and the reason of an early closure, with no action", () => {
-    renderDetail({ notice: notice({ status: "closed", explanationText: "My side.", earlyCloseReason: "Settled in a meeting", closedAt: "2026-12-05T02:00:00.000Z" }) });
+  it("shows preserved dates, the explanation and the early-closure reason with no response action", () => {
+    renderDetail({ notice: notice({ status: "closed", explanationText: "My side.", explanationSubmittedAt: "2026-12-02T02:00:00.000Z", earlyCloseReason: "Settled in a meeting", closedAt: "2026-12-05T02:00:00.000Z" }) });
 
     expect(screen.getByText("My side.")).toBeVisible();
     expect(screen.getByText("Settled in a meeting")).toBeVisible();
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText(`Submitted ${formatWorkspaceDateTime("2026-12-02T02:00:00.000Z")}`)).toBeVisible();
+    expect(screen.getByText("Issued On")).toBeVisible();
+    expect(screen.getByText("Closed On")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Submit Explanation" })).toBeNull();
+  });
+
+  it("does not record an opening while closed and keeps the notice open when response confirmation is dismissed", async () => {
+    const user = userEvent.setup();
+    const closed = renderDetail({}, false);
+    expect(actions.onRead).not.toHaveBeenCalled();
+    closed.unmount();
+
+    renderDetail();
+    await user.type(screen.getByRole("textbox", { name: "Your explanation" }), "Late bus.");
+    await user.click(screen.getByRole("button", { name: "Submit Explanation" }));
+    await user.keyboard("{Escape}");
+    expect(screen.getByRole("dialog", { name: "Unapproved overtime" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Your explanation" })).toHaveValue("Late bus.");
+    expect(actions.onRead).toHaveBeenCalledTimes(1);
+    expect(actions.onRespond).not.toHaveBeenCalled();
   });
 });

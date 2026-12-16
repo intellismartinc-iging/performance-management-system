@@ -20,6 +20,8 @@ export const CYCLES_PAGE = { title: "Review Cycles", description: "Plan, launch,
 export const CYCLE_DETAILS_TITLE = "Cycle Details";
 export const RESULTS_PAGE = { title: "Results", description: "Finalized performance results that you may read." } as const;
 export const RESULT_TITLE = "Employee Evaluation Results";
+/** The way back from the results to the reviews, where the button to them is. */
+export const RESULTS_BACK = { href: "/reviews", label: "Back to Reviews" } as const;
 export const KPI_TEMPLATES_PAGE = { title: "KPI Goal Templates", description: "Define measurable, role-specific performance indicators." } as const;
 export const BEHAVIORAL_TEMPLATES_PAGE = {
   title: "Behavioral Assessment Templates",

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import type { GoalTemplateDetailResponseDto } from "@pms/shared-types";
+import type { GoalTemplateDetailResponseDto, TemplateVersionDto } from "@pms/shared-types";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
@@ -15,6 +15,7 @@ import {
 } from "@/constants/domain-labels";
 import { KpiGoalTemplateEditor } from "@/features/review-templates/components/kpi-goal-template-editor";
 import { fromGoalTemplateDetail } from "@/features/review-templates/services/goal-template-editor-state";
+import { useTemplateVersionHistory } from "@/features/review-templates/components/template-version-history";
 import { PUBLISH_CONFIRMATION } from "@/features/review-templates/services/publish-confirmation";
 import { publishGoalTemplate } from "@/features/review-templates/services/manage-goal-template";
 
@@ -23,6 +24,7 @@ interface GoalTemplateDetailsViewProps {
   positions: readonly { value: string; label: string }[];
   /** An older version that the page shows: it has no action. */
   shownVersion?: number;
+  versions?: readonly TemplateVersionDto[];
 }
 
 /**
@@ -30,12 +32,14 @@ interface GoalTemplateDetailsViewProps {
  * Publish Template. A published template offers Edit Template, and stays
  * editable.
  */
-export function GoalTemplateDetailsView({ detail, positions, shownVersion }: GoalTemplateDetailsViewProps) {
+export function GoalTemplateDetailsView({ detail, positions, shownVersion, versions }: GoalTemplateDetailsViewProps) {
   const [message, setMessage] = useState("");
   const [asking, setAsking] = useState(false);
   const [isPending, startTransition] = useTransition();
   const { templateId, status, currentVersion } = detail.template;
   const editHref = `${GOAL_TEMPLATE_PATH}/${templateId}/edit`;
+
+  const history = useTemplateVersionHistory({ versions, href: `${GOAL_TEMPLATE_PATH}/${templateId}`, shownVersion });
 
   function publish() {
     setMessage("");
@@ -69,30 +73,34 @@ export function GoalTemplateDetailsView({ detail, positions, shownVersion }: Goa
             )}
           </span>
         }
-        headerActions={
-          shownVersion ? null : status === "draft" ? (
-            <>
-              <Link
-                href={editHref}
-                className={buttonVariants({ variant: "outline", className: "min-h-pms-touch" })}
-              >
-                Edit Draft
-              </Link>
-              <Button
-                type="button"
-                className="min-h-pms-touch"
-                disabled={isPending}
-                onClick={() => setAsking(true)}
-              >
-                Publish Template
-              </Button>
-            </>
-          ) : (
-            <Link href={editHref} className={buttonVariants({ className: "min-h-pms-touch" })}>
-              Edit Template
-            </Link>
-          )
-        }
+        bodyAside={history.panel}
+        headerActions={(history.button || !shownVersion) && (
+          <>
+            {history.button}
+            {shownVersion ? null : status === "draft" ? (
+                <>
+                  <Link
+                    href={editHref}
+                    className={buttonVariants({ variant: "outline", className: "min-h-pms-touch" })}
+                  >
+                    Edit Draft
+                  </Link>
+                  <Button
+                    type="button"
+                    className="min-h-pms-touch"
+                    disabled={isPending}
+                    onClick={() => setAsking(true)}
+                  >
+                    Publish Template
+                  </Button>
+                </>
+              ) : (
+                <Link href={editHref} className={buttonVariants({ className: "min-h-pms-touch" })}>
+                  Edit Template
+                </Link>
+              )}
+          </>
+        )}
       />
       <ConfirmationDialog
         open={asking}

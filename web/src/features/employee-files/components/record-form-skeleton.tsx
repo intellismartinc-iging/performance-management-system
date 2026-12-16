@@ -1,8 +1,9 @@
+import { BackLinkPlaceholder } from "@/components/molecules/back-link";
 import { FieldSkeleton, type FieldSkeletonSpec } from "@/components/molecules/field-skeleton";
 import { PageHeader } from "@/components/molecules/page-header";
 import { SkeletonRegion } from "@/components/molecules/skeleton-region";
 import { Skeleton } from "@/components/ui/skeleton";
-import { BackLinkPlaceholder } from "@/features/employee-files/components/back-link";
+import { FILES_BACK_LABEL } from "@/features/employee-files/components/files-page-frame";
 import { JOURNAL_FIELDS, NOTICE_FIELDS } from "@/features/employee-files/components/record-form-fields";
 import { RECORD_CARD_CLASS, RECORD_FIELDS_CLASS, RECORD_FORM_CLASS } from "@/features/employee-files/components/record-form-classes";
 
@@ -18,7 +19,7 @@ interface RecordFormSkeletonProps {
 function RecordFormSkeleton({ title, description, actionWidth, fields }: RecordFormSkeletonProps) {
   return (
     <SkeletonRegion label="Loading the form" className={RECORD_FORM_CLASS}>
-      <BackLinkPlaceholder />
+      <BackLinkPlaceholder label={FILES_BACK_LABEL} />
       <PageHeader
         title={title}
         description={description}

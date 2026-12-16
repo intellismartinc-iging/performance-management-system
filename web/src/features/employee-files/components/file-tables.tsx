@@ -8,7 +8,7 @@ import { formatDay } from "@/features/employee-files/services/file-days";
 
 const LINK = "text-primary underline-offset-4 hover:underline focus-visible:underline";
 
-/** "My Notices" of an employee: each one opens its own page, where they answer it. */
+/** Notices that the viewer can open and answer. */
 export function NoticeTable({ caption, rows }: { caption: string; rows: readonly NteNoticeForSubjectDto[] }) {
   return (
     <DataTable
@@ -21,7 +21,7 @@ export function NoticeTable({ caption, rows }: { caption: string; rows: readonly
           id: "subject",
           heading: "Subject",
           renderCell: (row) => (
-            <Link className={LINK} href={`/202-files/notices/${row.noticeId}`}>
+            <Link className={LINK} href={`?notice=${row.noticeId}`} scroll={false}>
               {row.subject}
             </Link>
           ),

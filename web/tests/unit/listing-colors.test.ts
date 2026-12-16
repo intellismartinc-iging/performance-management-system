@@ -2,129 +2,200 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { ACCOMPLISHMENT_STATUS_TONES, GOAL_STATUS_TONES, NTE_STATUS_TONES } from "@/constants/domain-labels";
+import {
+  ACCOMPLISHMENT_STATUS_TONES,
+  CYCLE_STATUS_TONES,
+  EMPLOYEE_STATUS_TONES,
+  EVALUATION_STATUS_TONES,
+  GOAL_STATUS_TONES,
+  MANAGER_ASSIGNMENT_STATUS_TONES,
+  NTE_STATUS_TONES,
+  PIP_STATUS_TONES,
+  PIP_WEEK_STATUS_TONES,
+  TEMPLATE_VERSION_STATUS_TONES,
+} from "@/constants/domain-labels";
+import { BLOCKS, channels, color, contrast, declared, toHex } from "../helpers/css-color";
 
-const colors = readFileSync(join(__dirname, "../../src/styles/colors.css"), "utf8");
-const [light = "", dark = ""] = colors.split("\n.dark {");
+const read = (path: string) => readFileSync(join(__dirname, "../../src", path), "utf8");
+const globals = read("app/globals.css");
 
-function token(block: string, name: string): string {
-  const value = new RegExp(`${name}:\\s*([^;]+);`).exec(block)?.[1];
-  if (!value) throw new Error(`${name} is missing`);
-  const raw = value.trim();
-  const reference = /^var\((--[a-z-]+)\)$/.exec(raw)?.[1];
-  return reference ? token(light, reference) : raw;
-}
-
-function luminance(hex: string): number {
-  const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
-    const channel = Number.parseInt(hex.slice(at, at + 2), 16) / 255;
-    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+// The designer document "PMS Design Color System" (2026-12-15), copied as it stands.
+describe("the designer palette", () => {
+  it.each([
+    ["--base-primary", "#2589e3"],
+    ["--base-secondary", "#e5f1fc"],
+    ["--base-on-primary", "#ffffff"],
+    ["--base-on-secondary", "#22638f"],
+    ["--base-on-surface", "#0f172a"],
+    ["--base-on-surface-variant", "#475569"],
+    ["--base-on-surface-muted", "#64748b"],
+    ["--base-surface", "#ffffff"],
+    ["--base-surface-variant", "#f8fafc"],
+    ["--base-gray", "#f1f3f5"],
+    ["--base-outline", "#cbd5e1"],
+    ["--base-outline-variant", "#e2e8f0"],
+  ])("holds %s as %s", (name, hex) => {
+    expect(color("light", name)).toBe(hex);
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
 
-function contrast(first: string, second: string): number {
-  const [high = 0, low = 0] = [luminance(first), luminance(second)].sort((a, b) => b - a);
-  return (high + 0.05) / (low + 0.05);
-}
+  // BG, text, chart, border. The document gives green no chart color.
+  it.each([
+    ["gray", "#f4f7fa", "#64748b", "#64748b", "#d8e0ea"],
+    ["violet", "#f5f3ff", "#8255ce", "#8255ce", "#ddd6fe"],
+    ["green", "#ecfdf5", "#059669", null, "#a7f3d0"],
+    ["blue", "#f2f8fe", "#2589e3", "#2589e3", "#c0dffa"],
+    ["red", "#fef2f2", "#dc2626", "#dc2626", "#fecaca"],
+    ["yellow", "#fffbeb", "#d97706", "#f2a900", "#fde68a"],
+    ["orange", "#fff7ed", "#e06d1b", "#e06d1b", "#fed7aa"],
+  ])("holds the %s family", (family, bg, text, chart, border) => {
+    expect(color("light", `--status-${family}-bg`)).toBe(bg);
+    expect(color("light", `--status-${family}-text`)).toBe(text);
+    if (chart) expect(color("light", `--status-${family}-chart`)).toBe(chart);
+    expect(color("light", `--status-${family}-border`)).toBe(border);
+  });
+});
 
-// The surfaces that the user gave on 2026-12-01.
+// A component reads a tone by what it means. Each tone points at one family of the palette.
 describe.each([
-  ["active", "#ebf6fa"],
-  ["neutral", "#f5f5f5"],
-  ["complete", "#daffea"],
-  ["alert", "#ffe3e0"],
-  ["queued", "#fffbeb"],
-])("the %s status badge", (tone, surface) => {
-  it("has the given surface, with ink at 4.5 to 1 or better in both themes", () => {
-    expect(token(light, `--pms-review-${tone}-surface`)).toBe(surface);
-    expect(dark).not.toContain(`--pms-review-${tone}-`);
-    expect(contrast(token(light, `--pms-review-${tone}-ink`), surface)).toBeGreaterThanOrEqual(4.5);
+  ["neutral", "gray"],
+  ["queued", "violet"],
+  ["assigned", "green"],
+  ["complete", "blue"],
+  ["alert", "red"],
+  ["active", "yellow"],
+  ["returned", "orange"],
+])("the %s tone", (tone, family) => {
+  const role = `--pms-review-${tone}`;
+
+  it(`takes the fill, the edge, and the chart color of the ${family} family`, () => {
+    expect(color("light", `${role}-surface`)).toBe(color("light", `--status-${family}-bg`));
+    expect(color("light", `${role}-border`)).toBe(color("light", `--status-${family}-border`));
+    expect(color("light", `${role}-accent`)).toBe(color("light", `--status-${family}-${family === "green" ? "text" : "chart"}`));
+  });
+
+  it("reads at 4.5 to 1 on its fill, the same in both themes", () => {
+    expect(declared("light", `${role}-ink`)).toContain(`var(--status-${family}-text)`);
+    expect(contrast(color("light", `${role}-ink`), color("light", `${role}-surface`))).toBeGreaterThanOrEqual(4.5);
+    expect(BLOCKS.dark).not.toContain(`${role}-`);
   });
 });
 
-describe("the table and tab colors", () => {
-  // The canvas of surfaces.css in each theme.
+describe("the roles", () => {
   it.each([
-    ["light", light, "#f8fafc"],
-    ["dark", dark, "#111827"],
-  ])("keeps the %s header and active tab text at 4.5 to 1 or better", (_theme, block, canvas) => {
-    expect(contrast(token(block, "--pms-table-header-text"), token(block, "--pms-table-header"))).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(token(block, "--pms-tab-active-text"), canvas)).toBeGreaterThanOrEqual(4.5);
+    ["--primary", "#2589e3"],
+    ["--pms-button", "#2589e3"],
+    ["--pms-canvas", "#f8fafc"],
+    ["--pms-divider", "#e2e8f0"],
+    ["--pms-table-header", "#e5f1fc"],
+    ["--pms-table-header-text", "#22638f"],
+    ["--pms-tab-active-text", "#22638f"],
+    ["--foreground", "#0f172a"],
+    ["--secondary", "#e5f1fc"],
+    ["--secondary-foreground", "#22638f"],
+    ["--muted", "#f1f3f5"],
+    // Darker than the outline of the document, so that the edge of a field shows (the user chose it).
+    ["--pms-control-border", "#778699"],
+  ])("sets %s to %s in light", (name, hex) => {
+    expect(color("light", name)).toBe(hex);
   });
 
-  it("tints the light header as in Figma", () => {
-    expect(token(light, "--pms-table-header")).toBe("#e6f0fa");
+  it("keeps the fill of the designer in the dark theme too", () => {
+    expect(color("dark", "--primary")).toBe("#2589e3");
+    expect(color("dark", "--pms-button")).toBe("#2589e3");
   });
 
-  // The sort button in the header hovers with the header text color at 10% over the header: the same hue, a little deeper.
-  it.each([
-    ["light", light, "#d6e1ec"],
-    ["dark", dark, "#34435b"],
-  ])("hovers the %s sort button with a tint of its header, with the header text at 4.5 to 1 or better", (_theme, block, hover) => {
-    expect(token(block, "--pms-table-header-hover")).toBe(hover);
-    expect(token(block, "--pms-table-header-hover")).not.toBe(token(block, "--pms-table-header"));
-    expect(contrast(token(block, "--pms-table-header-text"), hover)).toBeGreaterThanOrEqual(4.5);
-  });
-
-  // The user chose the Figma blue for buttons. White on it measures 2.9 to 1: web/DESIGN.md records it.
-  it("fills light buttons with the Figma blue, and leaves the action color for links", () => {
-    expect(token(light, "--pms-button")).toBe("#559cda");
-    expect(token(light, "--pms-action")).toBe("#205b99");
-    expect(/--pms-button:\s*var\(--pms-action\);/.test(dark)).toBe(true);
+  it("writes text in the link color and keeps the fill color for fills", () => {
+    expect(globals).toContain("--text-color-primary: var(--pms-link);");
+    expect(color("light", "--pms-link")).toBe("#1f74c1");
   });
 });
 
-describe("the Pending tone", () => {
-  it("covers work that waits for another person", () => {
-    expect(GOAL_STATUS_TONES.pending_approval).toBe("queued");
-    expect(ACCOMPLISHMENT_STATUS_TONES.submitted).toBe("queued");
-    expect(ACCOMPLISHMENT_STATUS_TONES.draft).toBe("neutral");
+describe("contrast", () => {
+  it.each([
+    ["light", "--muted-foreground", "--pms-surface"],
+    ["light", "--muted-foreground", "--pms-canvas"],
+    ["light", "--muted-foreground", "--muted"],
+    ["light", "--muted-foreground", "--secondary"],
+    ["light", "--pms-subtitle", "--pms-canvas"],
+    ["light", "--pms-link", "--pms-surface"],
+    ["light", "--pms-link", "--pms-canvas"],
+    ["light", "--pms-table-header-text", "--pms-table-header"],
+    ["light", "--pms-table-header-text", "--pms-table-header-hover"],
+    ["light", "--pms-tab-active-text", "--pms-canvas"],
+    ["light", "--pms-nav-current-text", "--pms-nav-current"],
+    ["dark", "--pms-link", "--pms-canvas"],
+    ["dark", "--pms-link", "--pms-panel"],
+    ["dark", "--pms-link", "--pms-floating"],
+    ["dark", "--pms-table-header-text", "--pms-table-header"],
+    ["dark", "--pms-table-header-text", "--pms-table-header-hover"],
+    ["dark", "--pms-tab-active-text", "--pms-canvas"],
+    ["dark", "--pms-nav-current-text", "--pms-nav-current"],
+  ] as const)("keeps %s %s on %s at 4.5 to 1 or better", (theme, text, surface) => {
+    expect(contrast(color(theme, text), color(theme, surface))).toBeGreaterThanOrEqual(4.5);
   });
+
+  it.each([
+    ["light", "--pms-focus"],
+    ["light", "--pms-control-border"],
+    ["dark", "--pms-focus"],
+    ["dark", "--pms-control-border"],
+  ] as const)("shows the %s %s at 3 to 1 on the canvas and the panel", (theme, edge) => {
+    for (const surface of ["--pms-canvas", "--pms-panel"]) {
+      expect(contrast(color(theme, edge), color(theme, surface)), surface).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  // The one exception: white on the designer blue is 3.64 to 1. The user chose it on 2026-12-15.
+  it("keeps white on the designer blue of a button, recorded as below 4.5 to 1", () => {
+    const ratio = contrast(color("light", "--pms-text-on-action"), color("light", "--pms-button"));
+
+    expect(ratio).toBeGreaterThanOrEqual(3);
+    expect(ratio).toBeLessThan(4.5);
+  });
+});
+
+describe("the family of each status", () => {
+  it.each([
+    ["review cycle", CYCLE_STATUS_TONES, { draft: "neutral", scheduled: "queued", active: "active", completed: "complete", cancelled: "alert" }],
+    ["evaluation", EVALUATION_STATUS_TONES, { locked: "neutral", not_started: "neutral", in_progress: "active", submitted: "queued", completed: "complete" }],
+    ["template version", TEMPLATE_VERSION_STATUS_TONES, { draft: "neutral", published: "complete" }],
+    ["notice", NTE_STATUS_TONES, { draft: "neutral", issued: "assigned", responded: "queued", closed: "complete", cancelled: "alert" }],
+    ["plan", PIP_STATUS_TONES, { awaiting_planning: "active", draft: "neutral", active: "active", completed: "complete", not_met: "alert", cancelled: "alert" }],
+    ["plan week", PIP_WEEK_STATUS_TONES, { pending: "neutral", active: "active", completed: "complete", not_met: "alert" }],
+    ["goal", GOAL_STATUS_TONES, { active: "active", pending_approval: "active", completed: "complete" }],
+    ["accomplishment", ACCOMPLISHMENT_STATUS_TONES, { draft: "neutral", submitted: "queued", returned: "returned", verified: "complete" }],
+    ["employee", EMPLOYEE_STATUS_TONES, { active: "assigned", inactive: "neutral" }],
+    ["manager assignment", MANAGER_ASSIGNMENT_STATUS_TONES, { pending: "neutral", applied: "assigned", blocked: "alert", cancelled: "alert" }],
+  ])("colors a %s as the document says", (_name, tones, expected) => {
+    expect(tones).toEqual(expected);
+  });
+});
+
+// The border of the step in progress marks where the review stands, not a status: it stays blue (2026-12-02).
+it("draws the border of the step in progress in the blue of the designer", () => {
+  expect(declared("light", "--pms-stage-active-border")).toBe("var(--status-blue-border)");
 });
 
 // The stage cards wash the accent of their tone over the panel. Text on them is the subtitle color.
 describe("the stage card washes", () => {
-  const source = readFileSync(join(__dirname, "../../src/features/review-cycles/components/review-assessment-header.tsx"), "utf8");
-  const rgb = (hex: string) => [1, 3, 5].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
-  const blend = (accent: string, panel: string, share: number) =>
-    "#" +
-    rgb(accent)
-      .map((value, at) => Math.round(value * share + (rgb(panel)[at] ?? 0) * (1 - share)).toString(16).padStart(2, "0"))
-      .join("");
+  const source = read("features/review-cycles/components/review-assessment-header.tsx");
+  const blend = (accent: string, panel: string, share: number) => {
+    const under = channels(panel);
+    return toHex(channels(accent).map((value, at) => value * share + (under[at] ?? 0) * (1 - share)));
+  };
 
-  it("gives the card in progress the border that the user named", () => {
-    expect(token(light, "--pms-review-active-border")).toBe("#bfdbfecc");
-    expect(dark).not.toContain("--pms-review-active-border");
-  });
-
-  // Panels and subtitle colors: --pms-surface (white) and #475569 in light; #1b2534 and oklch(0.708 0 0), which is #a3a3a3, in dark.
+  // Panels and subtitle colors: white and the subtitle in light; #1b2534 and oklch(0.708 0 0), which is #a3a3a3, in dark.
   it.each([
-    ["light", "#ffffff", token(light, "--pms-subtitle")],
+    ["light", "#ffffff", color("light", "--pms-subtitle")],
     ["dark", "#1b2534", "#a3a3a3"],
   ])("keeps the subtitle text at 4.5 to 1 or better on every tone in the %s theme", (_theme, panel, text) => {
     // A card in progress has no wash: the pale badge of its tone is nearly the wash itself.
-    expect(source).toMatch(/active: "border-\(--pms-review-active-border\) bg-card"/);
+    expect(source).toMatch(/active: "border-\(color:--pms-stage-active-border\) bg-card"/);
     expect(contrast(text, panel)).toBeGreaterThanOrEqual(4.5);
     for (const tone of ["neutral", "queued", "complete"]) {
       const share = Number(new RegExp(`bg-\\(--pms-review-${tone}-accent\\)/(\\d+)`).exec(source)?.[1]) / 100;
       expect(share, tone).toBeGreaterThan(0);
-      expect(contrast(text, blend(token(light, `--pms-review-${tone}-accent`), panel, share)), tone).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(text, blend(color("light", `--pms-review-${tone}-accent`), panel, share)), tone).toBeGreaterThanOrEqual(4.5);
     }
-  });
-});
-
-// 202 Files, from the design of 2026-12-04: Issued green, Closed blue, and a purple chip for an observation.
-describe("the 202 Files colors", () => {
-  it("shows an issued notice green and a closed one blue", () => {
-    expect(NTE_STATUS_TONES.issued).toBe("complete");
-    expect(NTE_STATUS_TONES.closed).toBe("active");
-  });
-
-  it("keeps the observation chip ink at 4.5 to 1 or better, the same in both themes", () => {
-    const surface = token(light, "--pms-journal-observation-surface");
-
-    expect(contrast(token(light, "--pms-journal-observation-ink"), surface)).toBeGreaterThanOrEqual(4.5);
-    expect(dark).not.toContain("--pms-journal-observation-");
   });
 });

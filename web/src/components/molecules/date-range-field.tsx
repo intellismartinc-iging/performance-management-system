@@ -35,7 +35,7 @@ const rangeOf = (value: DateRangeValue | null): DateRange | undefined =>
 
 /** The blue of the design: solid ends and a light middle. */
 const RANGE_CLASS =
-  "**:data-[range-start=true]:bg-(--pms-button) **:data-[range-end=true]:bg-(--pms-button) **:data-[range-middle=true]:bg-(--pms-review-active-surface) **:data-[range-middle=true]:text-(color:--pms-review-active-ink)";
+  "**:data-[range-start=true]:bg-(--pms-button) **:data-[range-end=true]:bg-(--pms-button) **:data-[range-middle=true]:bg-(--pms-review-complete-surface) **:data-[range-middle=true]:text-(color:--pms-review-complete-ink)";
 
 /** A box that picks a range of days in two months. Nothing changes before Apply or Reset. */
 export function DateRangeField({ label, today, value, onChange }: DateRangeFieldProps) {

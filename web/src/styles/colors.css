@@ -1,92 +1,72 @@
 /*
  * PMS color tokens.
  *
- * Layer 1, "Design system palette": copied as-is from the designer's
- * "HRDotNet Color Design System, Developer Handoff Guide" (prepared 09 Nov 2026).
- * Do not change these values without the designer. The guide marks them as
- * screenshot-derived and pending Figma verification.
+ * Layer 1, "Design system palette": copied as it stands from the designer's document
+ * "PMS Design Color System" (received 2026-12-15). Do not change these values without
+ * the designer, and add no other hex for a status or a chart.
  *
- * Layer 2, "PMS roles": what components read. A role points at layer 1 when the
- * value is the same. A value marked "derived" is not in the guide: it was
- * adjusted so text and controls meet WCAG AA contrast, or it covers dark mode,
- * which the guide does not define.
+ * Layer 2, "PMS roles": what components read. A role points at layer 1 when the value
+ * is the same. A value marked "derived" is not in the document: it is a darker shade of
+ * the same hue, so that text reads at 4.5 to 1, or it covers dark mode, which the
+ * document does not define.
  *
- * Related derived colors live in surfaces.css (canvas, panel, divider, control
- * border, focus, scrim).
+ * Related derived colors live in surfaces.css (canvas, panel, divider, control border,
+ * focus, scrim) and app/globals.css (the shadcn roles).
  */
 
 /* Layer 1: design system palette. */
 :root {
   /* Base */
-  --base-primary: #559cda;
-  --base-secondary: #ebf6fa;
-  --base-on-surface: #6d6d6d;
-  --base-on-surface-variant: #969696;
+  --base-primary: #2589e3;
+  --base-secondary: #e5f1fc;
   --base-on-primary: #ffffff;
-  --base-outline: #a8a8a8;
-  --base-outline-variant: #cccccc;
+  --base-on-secondary: #22638f;
+  --base-on-surface: #0f172a;
+  --base-on-surface-variant: #475569;
+  --base-on-surface-muted: #64748b;
   --base-surface: #ffffff;
-  --base-gray: #f5f5f5;
-  --base-error: #ff4b34;
-  /* Logo: all stops opaque. The gradient angle is still to be verified in Figma. */
-  --base-hrdotnet-logo: linear-gradient(
-    90deg,
-    #559cda 0%,
-    #7badff 27%,
-    #ffb58d 76%,
-    #ed8028 100%
-  );
+  --base-surface-variant: #f8fafc;
+  --base-gray: #f1f3f5;
+  --base-outline: #cbd5e1;
+  --base-outline-variant: #e2e8f0;
 
-  /* Status */
-  --status-failed: #cc2e1d;
-  --status-cancelled: #ff4b34;
-  --status-success: #ffa500;
-  --status-regenerate: #00c3ca;
-  --status-filed: #9b51e0;
-  --status-posted: #559cda;
-  --status-closed: #969696;
-  --status-approved: #1e8449;
-  --status-reviewed: #ed8028;
-  --status-for-approval: #ffb703;
-
-  /* Attendance */
-  --attendance-working-hours: #4fbf73;
-  --attendance-break-time: #2e8b57;
-  --attendance-tardy: #e67a4e;
-  --attendance-undertime: #7ca68a;
-  --attendance-missing-log: #e65c5c;
-  --attendance-no-logs: #b23636;
-  --attendance-holiday: #ff9999;
-  --attendance-rest-day: #9a9a9a;
-  --attendance-leave: #ff6fb5;
-  --attendance-default-schedule: #d9b800;
-  --attendance-work-schedule: #8f8cff;
-  --attendance-change-of-schedule: #ffb24a;
-  --attendance-excess-hours: #80b8ff;
-  --attendance-overtime: #3f9dff;
-  --attendance-official-business: #b180ff;
-  --attendance-night-differential: #5c6bc0;
-  --attendance-night-differential-overtime: #3949ab;
-
-  /* Calendar. "cto" and "cos" keep the guide's names; their meanings are unconfirmed. */
-  --calendar-default-schedule: #fff9c4;
-  --calendar-work-schedule: #dad9ff;
-  --calendar-processed-logs: #dbf3e0;
-  --calendar-missing-or-no-logs: #ffc9c2;
-  --calendar-missed-log: #b6f0ed;
-  --calendar-leave: #ffd6f2;
-  --calendar-cto: #edd2b7;
-  --calendar-official-business: #e6ccff;
-  --calendar-cos: #ffdeb2;
-  --calendar-overtime: #bfe1ff;
-  --calendar-rest-day: #ebebeb;
-  --calendar-holiday: #ffe2de;
+  /* Status families: fill, text, chart, border. The document gives green no chart color. */
+  --status-gray-bg: #f4f7fa;
+  --status-gray-text: #64748b;
+  --status-gray-chart: #64748b;
+  --status-gray-border: #d8e0ea;
+  --status-violet-bg: #f5f3ff;
+  --status-violet-text: #8255ce;
+  --status-violet-chart: #8255ce;
+  --status-violet-border: #ddd6fe;
+  --status-green-bg: #ecfdf5;
+  --status-green-text: #059669;
+  --status-green-border: #a7f3d0;
+  --status-blue-bg: #f2f8fe;
+  --status-blue-text: #2589e3;
+  --status-blue-chart: #2589e3;
+  --status-blue-border: #c0dffa;
+  --status-red-bg: #fef2f2;
+  --status-red-text: #dc2626;
+  --status-red-chart: #dc2626;
+  --status-red-border: #fecaca;
+  --status-yellow-bg: #fffbeb;
+  --status-yellow-text: #d97706;
+  --status-yellow-chart: #f2a900;
+  --status-yellow-border: #fde68a;
+  --status-orange-bg: #fff7ed;
+  --status-orange-text: #e06d1b;
+  --status-orange-chart: #e06d1b;
+  --status-orange-border: #fed7aa;
 }
 
 /* Layer 2: PMS roles. */
 :root {
   --pms-surface: var(--base-surface);
   --pms-text-on-action: var(--base-on-primary);
+
+  /* Derived: text in the brand blue. A darker --base-primary, so that it reads on white and on the canvas. */
+  --pms-link: color-mix(in srgb, var(--base-primary) 85%, black);
 
   /* Derived: the logo cyan, and the navigation colors built from it. */
   --pms-logo-blue: #01a7ec;
@@ -108,27 +88,15 @@
    */
   --pms-nav-active-gradient: linear-gradient(90deg, #559cda 0%, #7badff 54.33%, #ffb58d 77.4%, #ed8028 100%);
   --pms-nav-active-text: var(--base-on-primary);
-  --pms-nav-text: #475569;
-  --pms-nav-text-muted: #6d6d6d;
-  --pms-nav-item-hover: #f5f5f5;
-  --pms-nav-item-pressed: #ebebeb;
-  --pms-nav-current: #e6f0fa;
-  --pms-nav-current-text: #22638f;
+  --pms-nav-text: var(--base-on-surface-variant);
+  --pms-nav-text-muted: var(--base-on-surface-muted);
+  --pms-nav-item-hover: var(--base-gray);
+  --pms-nav-item-pressed: color-mix(in srgb, var(--base-gray) 96%, black);
+  --pms-nav-current: var(--base-secondary);
+  --pms-nav-current-text: var(--base-on-secondary);
 
-  /* Derived: a darker --base-primary, so white text on it passes 4.5 to 1. */
-  --pms-action: #205b99;
-  --pms-action-hover: #194c80;
-  --pms-action-pressed: #143d67;
-
-  /* Derived: text on the pastel status surfaces below. Same value in both themes. */
-  --pms-ink-on-tint: var(--color-slate-950);
-
-  /*
-   * Derived: the purple chip of a "Performance Observation" journal entry, from the 202 Files
-   * design of 2026-12-04. Same values in both themes, as the status tones are.
-   */
-  --pms-journal-observation-surface: #f5edff;
-  --pms-journal-observation-ink: #7a2fc0;
+  /* Text on the pastel status fills. Same value in both themes. */
+  --pms-ink-on-tint: var(--base-on-surface);
 
   /* The PDF viewer of the reports, as the design draws it (2026-12-11). The same in both themes. */
   --pms-pdf-toolbar: #323639;
@@ -148,77 +116,78 @@
   --pms-switch-sun: var(--color-amber-500);
   --pms-switch-moon: var(--color-indigo-300);
 
-  /*
-   * Derived: feedback colors for toasts (icon and left edge) on the popover
-   * surface. Each is 3 to 1 or better against it. info uses the darker action
-   * blue and warning an amber-700, because --status-posted (2.94 to 1) and
-   * --status-reviewed (2.72 to 1) fall short on white.
-   */
-  --pms-feedback-success: var(--status-approved);
-  --pms-feedback-info: var(--pms-action);
-  --pms-feedback-warning: var(--color-amber-700);
-  --pms-feedback-error: var(--status-failed);
+  /* Feedback colors of toasts (icon and left edge): the status text shades, 3 to 1 or better on white. */
+  --pms-feedback-success: var(--pms-review-assigned-ink);
+  --pms-feedback-info: var(--pms-link);
+  --pms-feedback-warning: var(--pms-review-active-ink);
+  --pms-feedback-error: var(--pms-review-alert-ink);
 
-  /*
-   * Listing tables, tabs, and primary buttons, from the Figma file "PMS"
-   * (screenshot sample, 2026-12-01). The header text is derived: the sample reads
-   * about #6f7c8d, which is under 4.5 to 1 on the tint. White on the button blue
-   * is 2.9 to 1, as the user chose: web/DESIGN.md records it. Links, checkboxes,
-   * and toasts keep --pms-action.
-   */
-  /* The line under a page title, as in Figma. */
-  --pms-subtitle: #475569;
-  --pms-table-header: #e6f0fa;
-  --pms-table-header-text: #475569;
+  /* Listing tables, tabs, and primary buttons. White on the button blue is 3.64 to 1, as the user chose. */
+  /* The line under a page title. */
+  --pms-subtitle: var(--base-on-surface-variant);
+  --pms-table-header: var(--base-secondary);
+  --pms-table-header-text: var(--base-on-secondary);
   /* Derived: the header text color at 10% over the header, for the sort button hover. */
-  --pms-table-header-hover: #d6e1ec;
-  --pms-tab-active-text: #22638f;
+  --pms-table-header-hover: #d2e3f1;
+  --pms-tab-active-text: var(--base-on-secondary);
   --pms-tab-active-line: var(--base-primary);
   --pms-button: var(--base-primary);
   --pms-button-hover: color-mix(in srgb, var(--base-primary) 90%, black);
   --pms-button-pressed: color-mix(in srgb, var(--base-primary) 80%, black);
 
   /*
-   * Review status tones. The surfaces are the values that the user gave on
-   * 2026-12-01, and each ink is derived to read at 4.5 to 1 on its surface. The
-   * same pastel and ink serve both themes. These are not in the designer's guide. Closest guide
-   * colors, for when the designer confirms a mapping: neutral = status-closed,
-   * active = status-posted, queued = status-filed, complete = status-approved,
-   * alert = status-failed or status-cancelled.
+   * Status tones: a component names a tone by what it means, and the tone takes one family of the
+   * document. The same values serve both themes. An "ink" is the family text color, derived darker
+   * where the document value reads under 4.5 to 1 on its fill. web/DESIGN.md holds the status of each tone.
    */
-  /* Draft, Not Started */
-  --pms-review-neutral-surface: var(--base-gray);
-  --pms-review-neutral-ink: #475569;
-  --pms-review-neutral-accent: #8897a4;
-  /* Active, In Progress */
-  --pms-review-active-surface: var(--base-secondary);
-  --pms-review-active-ink: #22638f;
-  --pms-review-active-accent: #5295ce;
-  /* The border of a stage card in progress, as the user gave it on 2026-12-02: 1px solid #BFDBFECC. */
-  --pms-review-active-border: #bfdbfecc;
-  /* Pending: Scheduled, Submitted, Pending Approval */
-  --pms-review-queued-surface: #fffbeb;
-  --pms-review-queued-ink: #92400e;
-  --pms-review-queued-accent: #b45309;
-  /* Completed, Published */
-  --pms-review-complete-surface: #daffea;
-  --pms-review-complete-ink: #17663a;
-  --pms-review-complete-accent: #369773;
-  /* Overdue, Cancelled */
-  --pms-review-alert-surface: #ffe3e0;
-  --pms-review-alert-ink: #b42318;
-  --pms-review-alert-accent: #ca6d5d;
+  /* Gray: Draft, Not Started, Locked, Pending, Excluded, Inactive */
+  --pms-review-neutral-surface: var(--status-gray-bg);
+  --pms-review-neutral-ink: color-mix(in srgb, var(--status-gray-text) 98%, black);
+  --pms-review-neutral-accent: var(--status-gray-chart);
+  --pms-review-neutral-border: var(--status-gray-border);
+  /* Violet: Scheduled, Submitted */
+  --pms-review-queued-surface: var(--status-violet-bg);
+  --pms-review-queued-ink: var(--status-violet-text);
+  --pms-review-queued-accent: var(--status-violet-chart);
+  --pms-review-queued-border: var(--status-violet-border);
+  /* Green: Assigned, Issued. No chart color in the document, and no chart draws it. */
+  --pms-review-assigned-surface: var(--status-green-bg);
+  --pms-review-assigned-ink: color-mix(in srgb, var(--status-green-text) 87%, black);
+  --pms-review-assigned-accent: var(--status-green-text);
+  --pms-review-assigned-border: var(--status-green-border);
+  /* Blue: Completed, Published, Verified, Overridden */
+  --pms-review-complete-surface: var(--status-blue-bg);
+  --pms-review-complete-ink: color-mix(in srgb, var(--status-blue-text) 85%, black);
+  --pms-review-complete-accent: var(--status-blue-chart);
+  --pms-review-complete-border: var(--status-blue-border);
+  /* Red: Overdue, Cancelled, Not Met */
+  --pms-review-alert-surface: var(--status-red-bg);
+  --pms-review-alert-ink: color-mix(in srgb, var(--status-red-text) 98%, black);
+  --pms-review-alert-accent: var(--status-red-chart);
+  --pms-review-alert-border: var(--status-red-border);
+  /* Yellow: In Progress, Unaddressed, Pending Approval */
+  --pms-review-active-surface: var(--status-yellow-bg);
+  --pms-review-active-ink: color-mix(in srgb, var(--status-yellow-text) 80%, black);
+  --pms-review-active-accent: var(--status-yellow-chart);
+  --pms-review-active-border: var(--status-yellow-border);
+  /* The step in progress marks where the review stands, not a status: it stays blue (2026-12-02). */
+  --pms-stage-active-border: var(--status-blue-border);
+  /* Orange: Returned, Completed With Exclusions */
+  --pms-review-returned-surface: var(--status-orange-bg);
+  --pms-review-returned-ink: color-mix(in srgb, var(--status-orange-text) 81%, black);
+  --pms-review-returned-accent: var(--status-orange-chart);
+  --pms-review-returned-border: var(--status-orange-border);
 }
 
 /*
- * Auth pages, from the SVG designs of 2026-12-11. The design's #3988d0 is 3.75 to 1 with white,
- * so the button and the link are a step darker. The panel is the same in both themes.
+ * Auth pages, from the SVG designs of 2026-12-11. The button and the link take the blue of the
+ * document. The panel is the art of that design, the same in both themes.
  */
 :root {
-  --pms-auth-action: #2f74b5;
-  --pms-auth-action-hover: #28649d;
-  --pms-auth-action-pressed: #225585;
-  --pms-auth-link: #2f74b5;
+  --pms-auth-action: var(--base-primary);
+  --pms-auth-action-hover: color-mix(in srgb, var(--base-primary) 90%, black);
+  --pms-auth-action-pressed: color-mix(in srgb, var(--base-primary) 80%, black);
+  --pms-auth-link: var(--pms-link);
   --pms-auth-panel:
     radial-gradient(circle 38rem at 80% 18%, rgb(57 136 208 / 0.55), transparent),
     radial-gradient(circle 42rem at 18% 82%, rgb(37 99 235 / 0.85), transparent),
@@ -228,10 +197,6 @@
   --pms-auth-scrim: rgb(29 78 216 / 0.35);
   --pms-auth-pill: #ffffff;
   --pms-auth-pill-text: #0f172a;
-  /* The Scanner reads numbers, not variables: constants/auth-visual.ts holds the same three. */
-  --pms-auth-line: #3988d0;
-  --pms-auth-line-lit: #7badff;
-  --pms-auth-line-hot: #ffffff;
 }
 
 /* The logo's own colors, for the logo drawn as shapes (the sign in splash). Not part of the palette. */
@@ -241,15 +206,10 @@
   --pms-logo-gray: #6e6e6e;
 }
 
-/* Dark theme. The guide defines light colors only, so these are derived. */
+/* Dark theme. The document defines light colors only, so these are derived. */
 .dark {
-  --pms-action: var(--base-primary);
-  --pms-action-hover: #77aee3;
-  --pms-action-pressed: #91bfeb;
-  --pms-text-on-action: #0f172a;
-  --pms-button: var(--pms-action);
-  --pms-button-hover: var(--pms-action-hover);
-  --pms-button-pressed: var(--pms-action-pressed);
+  /* A lighter blue: the fill blue reads under 4.5 to 1 on the dark panels. */
+  --pms-link: color-mix(in srgb, var(--base-primary) 80%, white);
   --pms-subtitle: var(--muted-foreground);
   --pms-table-header: #22314a;
   --pms-table-header-text: #d8e2f0;
@@ -257,7 +217,7 @@
   --pms-tab-active-text: #d8ecff;
   --pms-nav-hover: #18374a;
   --pms-nav-hover-foreground: #d8ecff;
-  /* Sidebar on the dark panel. Figma defines light only, so these are derived. */
+  /* Sidebar on the dark panel. */
   --pms-nav-text: #fafafa;
   --pms-nav-text-muted: #a1a1a1;
   --pms-nav-item-hover: #262626;
@@ -267,8 +227,8 @@
 
   /* Feedback on the dark popover (#253247): the light values fall below 3 to 1 there. */
   --pms-feedback-success: var(--color-green-400);
-  --pms-feedback-info: var(--base-primary);
-  --pms-feedback-warning: var(--status-reviewed);
+  --pms-feedback-info: var(--pms-link);
+  --pms-feedback-warning: var(--status-yellow-chart);
   --pms-feedback-error: var(--color-red-400);
 
   --pms-auth-link: #7badff;

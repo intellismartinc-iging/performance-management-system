@@ -1,5 +1,6 @@
 "use client";
 
+import type { RefObject } from "react";
 import { XIcon } from "lucide-react";
 
 import {
@@ -30,6 +31,7 @@ interface ConfirmationDialogProps {
   cancelLabel?: string;
   /** True when confirming throws work away: the button is red. */
   isDestructive?: boolean;
+  finalFocus?: RefObject<HTMLElement | null>;
   onClose: () => void;
   onConfirm: () => void;
 }
@@ -41,6 +43,7 @@ export function ConfirmationDialog({
   confirmLabel,
   cancelLabel = "Cancel",
   isDestructive = false,
+  finalFocus,
   onClose,
   onConfirm,
 }: ConfirmationDialogProps) {
@@ -51,7 +54,7 @@ export function ConfirmationDialog({
         if (!next) onClose();
       }}
     >
-      <AlertDialogContent className={`${DIALOG_BOX_CLASS} data-[size=default]:sm:max-w-md`}>
+      <AlertDialogContent finalFocus={finalFocus} className={`${DIALOG_BOX_CLASS} data-[size=default]:sm:max-w-md`}>
         <div data-slot="dialog-head" className={DIALOG_HEAD_CLASS}>
           <AlertDialogTitle className={DIALOG_TITLE_CLASS}>{title}</AlertDialogTitle>
           <AlertDialogCancel variant="ghost" size="icon" aria-label="Close" className={DIALOG_CLOSE_CLASS}>

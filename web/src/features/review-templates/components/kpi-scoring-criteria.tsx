@@ -15,10 +15,10 @@ import { TIERS, type Borders } from "@/features/review-templates/services/scorin
 
 /* The tone of each level, as the design colors them, with tones the app already has. */
 const TONES: Record<number, { box: string; note: string }> = {
-  5: { box: "bg-(--pms-review-complete-surface) text-(color:--pms-review-complete-ink)", note: "text-(color:--pms-review-complete-ink) dark:text-muted-foreground" },
-  4: { box: "bg-(--pms-review-active-surface) text-(color:--pms-review-active-ink)", note: "text-(color:--pms-review-active-ink) dark:text-muted-foreground" },
-  3: { box: "bg-(--pms-journal-observation-surface) text-(color:--pms-journal-observation-ink)", note: "text-(color:--pms-journal-observation-ink) dark:text-muted-foreground" },
-  2: { box: "bg-(--pms-review-queued-surface) text-(color:--pms-review-queued-ink)", note: "text-(color:--pms-review-queued-ink) dark:text-muted-foreground" },
+  5: { box: "bg-(--pms-review-assigned-surface) text-(color:--pms-review-assigned-ink)", note: "text-(color:--pms-review-assigned-ink) dark:text-muted-foreground" },
+  4: { box: "bg-(--pms-review-complete-surface) text-(color:--pms-review-complete-ink)", note: "text-(color:--pms-review-complete-ink) dark:text-muted-foreground" },
+  3: { box: "bg-(--pms-review-queued-surface) text-(color:--pms-review-queued-ink)", note: "text-(color:--pms-review-queued-ink) dark:text-muted-foreground" },
+  2: { box: "bg-(--pms-review-active-surface) text-(color:--pms-review-active-ink)", note: "text-(color:--pms-review-active-ink) dark:text-muted-foreground" },
   1: { box: "bg-(--pms-review-alert-surface) text-(color:--pms-review-alert-ink)", note: "text-(color:--pms-review-alert-ink) dark:text-muted-foreground" },
 };
 

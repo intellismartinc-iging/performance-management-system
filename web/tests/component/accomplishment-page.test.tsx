@@ -85,7 +85,7 @@ describe("RecordContent", () => {
     await renderContent();
 
     expect(screen.getByRole("alert")).toHaveTextContent(title);
-    expect(screen.queryByRole("button", { name: "Back to Goals" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Back to Goals" })).toBeNull();
   });
 });
 

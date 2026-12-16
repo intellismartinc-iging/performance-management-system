@@ -57,7 +57,7 @@ interface FilteredTableProps<Row> {
   lead?: ReactNode;
   emptyMessage: string;
   noMatchMessage: string;
-  /** An action on every row that matches, on all pages: an export, for example. */
+  /** An action on every row that matches, on all pages, at the end of the row of the filters: an export, for example. */
   actions?: (matching: readonly Row[]) => ReactNode;
 }
 
@@ -104,8 +104,8 @@ export function FilteredTable<Row>(props: FilteredTableProps<Row>) {
           value: valueOf(id),
           onChange: (value: string) => change({ chosen: { ...chosen, [id]: value }, page: 1 }),
         }))}
+        trailing={matching.length > 0 && props.actions?.(ordered)}
       />
-      {matching.length > 0 && props.actions?.(ordered)}
       <TableCard
         footer={
           matching.length > 0 && (

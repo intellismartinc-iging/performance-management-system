@@ -1,10 +1,10 @@
 "use client";
 
 import type { AccomplishmentDecisionRequestDto, AccomplishmentDetailDto, ReportIndicatorActualsRequestDto } from "@pms/shared-types";
-import { ChevronLeftIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { FormSelect } from "@/components/molecules/form-select";
 import { toastSaved } from "@/components/molecules/saved-toast";
@@ -235,15 +235,15 @@ export function AccomplishmentRecord({ detail, onSave, onSubmit, onDecide, choic
           </div>
         )
       ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          className="min-h-pms-touch w-fit rounded-pms-control text-pms-label text-muted-foreground"
-          onClick={() => goTo(LIST_PATH)}
-        >
-          <ChevronLeftIcon aria-hidden="true" />
-          Back to Goals
-        </Button>
+        <BackLink
+          href={LIST_PATH}
+          label="Back to Goals"
+          onClick={(event) => {
+            if (!isDirty) return;
+            event.preventDefault();
+            goTo(LIST_PATH);
+          }}
+        />
       )}
       <AccomplishmentSummary detail={detail} />
       {detail.canEdit ? (

@@ -239,7 +239,7 @@ export class NteNoticesService {
     if (!scope.isAdmin) throw new ForbiddenException(HR_ONLY);
     // audit_events has no company: the notice is read in the company first.
     const notice = await this.notices.findOne({ where: { noticeId, company: scope.company } });
-    if (!notice) throw new NotFoundException(NOT_FOUND);
+    if (!notice || notice.employeeId === scope.actorId) throw new NotFoundException(NOT_FOUND);
     return this.events.find({ where: { entityType: 'nte_notice', entityId: noticeId }, order: { occurredAt: 'ASC' } });
   }
 

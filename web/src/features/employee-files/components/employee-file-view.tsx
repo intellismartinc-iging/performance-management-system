@@ -5,10 +5,11 @@ import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { BackLink } from "@/components/molecules/back-link";
 import { ListingTabs } from "@/components/molecules/listing-tabs";
 import { PageHeader } from "@/components/molecules/page-header";
 import { buttonVariants } from "@/components/ui/button";
-import { BackLink } from "@/features/employee-files/components/back-link";
+import { FILES_BACK_LABEL } from "@/features/employee-files/components/files-page-frame";
 import { EmployeeFileSummary } from "@/features/employee-files/components/employee-file-summary";
 import { JournalEntryList } from "@/features/employee-files/components/journal-entry-list";
 import { NoticeRegister } from "@/features/employee-files/components/notice-register";
@@ -24,21 +25,19 @@ interface EmployeeFileViewProps {
   /** HR in the file of another person may add records. */
   canAdd: boolean;
   showsDrafts: boolean;
-  /** The reader's own record: a notice opens on its page, where they answer it. */
-  isOwnFile: boolean;
   /** Today in Manila, "YYYY-MM-DD". */
   today: string;
 }
 
 /** The file of one employee. The open tab is in the address, so Back and a save return to it. */
-export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts, isOwnFile, today }: EmployeeFileViewProps) {
+export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts, today }: EmployeeFileViewProps) {
   const tab: FileTab = useSearchParams().get("tab") === "nte" ? "nte" : "journal";
   const base = employeeHref(person.employeeId);
   const add = tab === "nte" ? { href: `${base}/notices/new`, label: "Add NTE" } : { href: `${base}/journal-entries/new`, label: "Add Journal Entry" };
 
   return (
     <div className="grid min-w-0 gap-4">
-      <BackLink href="/202-files" />
+      <BackLink href="/202-files" label={FILES_BACK_LABEL} />
       <PageHeader
         title={EMPLOYEE_FILE_TITLE}
         description="Confidential performance and compliance records."
@@ -65,7 +64,7 @@ export function EmployeeFileView({ person, entries, notices, canAdd, showsDrafts
       {tab === "journal" ? (
         <JournalEntryList employeeId={person.employeeId} entries={entries} today={today} />
       ) : (
-        <NoticeRegister employeeId={person.employeeId} rows={notices} showsDrafts={showsDrafts} isOwnFile={isOwnFile} />
+        <NoticeRegister employeeId={person.employeeId} rows={notices} showsDrafts={showsDrafts} />
       )}
     </div>
   );

@@ -32,7 +32,7 @@ export function FormPageTemplate({
     <div className={PAGE_CLASS}>
       <PageHeader title={title} description={description} />
       {summary}
-      <div className="grid min-w-0 gap-4">{children}</div>
+      <div className="fade-reveal grid min-w-0 gap-4">{children}</div>
       <div data-slot="form-actions" className={ACTIONS_CLASS}>
         {actions}
       </div>

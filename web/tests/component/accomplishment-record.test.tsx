@@ -492,11 +492,11 @@ describe("a report that waits for a decision", () => {
 
 describe("the way back", () => {
   it("goes straight to Goals when nothing is unsaved", async () => {
-    const { user } = renderRecord(toDecide());
+    renderRecord(toDecide());
 
-    await user.click(button("Back to Goals"));
-
-    expect(push).toHaveBeenCalledWith("/goals");
+    // The link goes by itself: the record only keeps it from going when it has something to ask.
+    expect(screen.getByRole("link", { name: "Back to Goals" })).toHaveAttribute("href", "/goals");
+    expect(fireEvent.click(screen.getByRole("link", { name: "Back to Goals" }))).toBe(true);
   });
 
   it.each([
@@ -506,7 +506,7 @@ describe("the way back", () => {
     const { user } = renderRecord(detail);
     await user.type(screen.getAllByRole("textbox", { name: field })[0]!, "4");
 
-    await user.click(button("Back to Goals"));
+    expect(fireEvent.click(screen.getByRole("link", { name: "Back to Goals" }))).toBe(false);
     expect(push).not.toHaveBeenCalled();
     await user.click((await dialog()).getByRole("button", { name: "Discard Changes" }));
 

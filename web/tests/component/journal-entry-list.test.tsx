@@ -50,8 +50,8 @@ describe("JournalEntryList", () => {
   it("colors the three types of the design apart", () => {
     show();
 
-    expect(card("Documentation consistency").getByText("Coaching / Feedback").closest("[data-slot=badge]")).toHaveClass("bg-(--pms-review-active-surface)");
-    expect(card("Design deliverables completed early").getByText("Achievement").closest("[data-slot=badge]")).toHaveClass("bg-(--pms-review-complete-surface)");
+    expect(card("Documentation consistency").getByText("Coaching / Feedback").closest("[data-slot=badge]")).toHaveClass("bg-(--pms-review-complete-surface)");
+    expect(card("Design deliverables completed early").getByText("Achievement").closest("[data-slot=badge]")).toHaveClass("bg-(--pms-review-assigned-surface)");
   });
 
   it("searches the title and the description, and filters by entry type", async () => {

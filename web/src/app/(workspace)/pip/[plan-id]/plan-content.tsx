@@ -1,105 +1,75 @@
-import type { ImprovementPlanHistoryDto, NteEmployeeSummaryDto } from "@pms/shared-types";
 import { notFound } from "next/navigation";
 
 import { employeeActions } from "@/features/pip/components/employee-actions";
 import { PipNotice } from "@/features/pip/components/pip-notice";
-import { PlanDetail, PlanHistory, type PlanWeekView } from "@/features/pip/components/plan-detail";
-import { PlanViewDialog } from "@/features/pip/components/plan-view-dialog";
-import { activatePlan, cancelPlan, closePlan } from "@/features/pip/services/pip-actions";
-import { planVersion } from "@/features/pip/services/plan-version";
-import { titleOf } from "@/features/pip/services/plan-title";
+import { PlanDetail } from "@/features/pip/components/plan-detail";
+import { PlanRecord } from "@/features/pip/components/plan-record";
 import { staffOutcomes } from "@/features/pip/components/staff-outcomes";
 import { staffPlanning } from "@/features/pip/components/staff-planning";
+import { PIP_HISTORY_LABELS } from "@/constants/domain-labels";
+import { activatePlan, cancelPlan, closePlan } from "@/features/pip/services/pip-actions";
 import { getPlan, getPlanHistory, getScopedEmployees } from "@/features/pip/services/pip-reader";
+import { titleOf } from "@/features/pip/services/plan-title";
+import { planVersion } from "@/features/pip/services/plan-version";
 import { planningHref } from "@/features/pip/services/planning-links";
 import { workspaceDay } from "@/utils/workspace-date";
 
 export interface PlanContentProps {
   params: Promise<{ "plan-id": string }>;
-  dialog?: { closeHref: string; people: readonly NteEmployeeSummaryDto[] };
 }
 
-/**
- * One plan. The API sends the staff view or the employee view, and each gets its own actions; staff
- * also read the name and the history. The API checks every action again.
- */
-export async function PlanContent({ params, dialog }: PlanContentProps) {
+export async function PlanContent({ params }: PlanContentProps) {
   const { "plan-id": planId } = await params;
   const result = await getPlan(planId);
-  if (result.kind !== "ok" && dialog) return (
-    <PlanViewDialog title="Plan unavailable" closeHref={dialog.closeHref}>
-      <PipNotice kind={result.kind} />
-    </PlanViewDialog>
-  );
   if (result.kind === "not_found") notFound();
-  if (result.kind !== "ok") return <PipNotice kind={result.kind} />;
+  if (result.kind !== "ok") return <div className="p-pms-gutter"><PipNotice kind={result.kind} /></div>;
 
   const view = result.data;
   const today = workspaceDay(new Date());
+  const title = titleOf(view.plan);
   if (view.viewer === "employee") {
+    if (view.plan.state === "draft") notFound();
     const own = employeeActions(view.plan, today);
-    const content = <PlanDetail view={view} employeeName={null} history={null} actions={own.actions}
-      weekActions={own.weekActions} inDialog={Boolean(dialog)} />;
-    return dialog ? <PlanViewDialog planId={planId} title={titleOf(view.plan)} closeHref={dialog.closeHref}>{content}</PlanViewDialog> : content;
+    return (
+      <PlanRecord key={planId} title={title} state={view.plan.state} subjectAction={own.actions}>
+        <PlanDetail view={view} today={today} weekActions={own.weekActions} />
+      </PlanRecord>
+    );
   }
 
-  const [employees, events] = await Promise.all([dialog ? { kind: "ok" as const, data: dialog.people } : getScopedEmployees(), getPlanHistory(planId)]);
-  const person = employees.kind === "ok" ? employees.data.find((row) => row.employeeId === view.plan.employeeId) : undefined;
-  const history: ImprovementPlanHistoryDto[] = events.kind === "ok" ? events.data : [];
-  const planning = staffPlanning(view.plan, Boolean(dialog));
-  const outcomes = staffOutcomes(view.plan, today, Boolean(dialog));
-  const display = (
-    <PlanDetail
-      view={view}
-      inDialog={Boolean(dialog)}
-      employeeName={person ? `${person.firstName} ${person.lastName}` : null}
-      history={dialog ? null : history}
-      today={today}
-      actions={
-        <>
-          {planning.panel}
-          {outcomes.panel}
-        </>
-      }
-      weekActions={(week: PlanWeekView) => (
-        <>
-          {!dialog && planning.weekActions(week)}
-          {outcomes.weekActions(week)}
-        </>
-      )}
-    />
-  );
-  if (!dialog) return display;
-
   const { plan } = view;
+  const [employees, events] = await Promise.all([getScopedEmployees(), getPlanHistory(planId)]);
+  const people = employees.kind === "ok" ? employees.data : [];
+  const names = new Map(people.map((person) => [person.employeeId, `${person.firstName} ${person.lastName}`]));
+  const employeeName = names.get(plan.employeeId);
+  const position = people.find((person) => person.employeeId === plan.employeeId)?.position;
+  const history = events.kind === "ok" ? events.data.map((event) => ({
+    title: PIP_HISTORY_LABELS[event.action] ?? event.action,
+    person: event.actorId ? names.get(event.actorId) ?? "Not recorded" : "System",
+    occurredAt: event.occurredAt,
+    reason: event.reason ?? undefined,
+  })) : undefined;
+  const planning = staffPlanning(plan);
+  const weekOutcomes = staffOutcomes(plan, today);
   const isActive = plan.state === "active";
-  const isDraft = plan.state === "draft" || plan.state === "awaiting_planning";
-  const weekOptions = plan.weeks.filter((week) => isDraft || !plan.weeks.some((next) => next.followUpOfWeekId === week.weekId));
-  const hasPlanning = isDraft || (isActive && (planning.canAddWeek || weekOptions.length > 0));
-  const subtitle = person ? [person.firstName + " " + person.lastName, person.position].filter(Boolean).join(" · ") : undefined;
+  const isDraft = plan.state === "draft";
+  const isAwaiting = plan.state === "awaiting_planning";
+  const planningLink = isDraft || isAwaiting || (isActive && planning.canAddWeek)
+    ? { label: isDraft ? "Edit Plan" : isAwaiting ? "Configure Plan" : "Add Weekly Plan", href: planningHref(planId, isActive) }
+    : undefined;
 
   return (
-    <PlanViewDialog
-      key={planId}
-      planId={planId}
-      version={planVersion(plan)}
-      history={<PlanHistory events={history} asCard />}
-      title={titleOf(plan)}
-      subtitle={subtitle}
-      closeHref={dialog.closeHref}
-      planning={hasPlanning ? {
-        label: isActive ? "Add Weekly Section" : "Edit Weekly Plan",
-        showEmptyPrompt: isDraft && plan.weeks.length === 0,
-        href: planningHref(planId, isActive),
-      } : undefined}
-      actions={isActive || isDraft ? {
-        activation: isActive ? "hidden" : plan.state === "draft" ? "ready" : "needs-planning",
-        activate: activatePlan.bind(null, planId),
+    <PlanRecord key={planId} title={title} subtitle={[employeeName, position].filter(Boolean).join(" · ")}
+      state={plan.state} version={planVersion(plan)} history={history} planning={planningLink}
+      actions={isDraft || isAwaiting || isActive ? {
+        activate: isDraft ? activatePlan.bind(null, planId) : undefined,
         cancel: cancelPlan.bind(null, planId),
         close: isActive ? closePlan.bind(null, planId) : undefined,
-      } : undefined}
-    >
-      {display}
-    </PlanViewDialog>
+      } : undefined}>
+      <PlanDetail view={view} today={today} employeeName={employeeName} authorName={names.get(plan.createdBy ?? "")}
+        coverage={planning.panel}
+        configureHref={isAwaiting ? planningLink?.href : undefined}
+        weekActions={(week) => <>{planning.weekActions(week)}{weekOutcomes(week)}</>} />
+    </PlanRecord>
   );
 }

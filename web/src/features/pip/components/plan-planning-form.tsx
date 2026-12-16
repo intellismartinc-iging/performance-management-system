@@ -16,6 +16,7 @@ import { ResultAlert } from "@/features/pip/components/result-alert";
 import { savePlanning, type PipActionResult } from "@/features/pip/services/pip-actions";
 import { draftOf, EMPTY_WEEK, editedWeekFields, weekRequestOf, type WeekDraft } from "@/features/pip/services/plan-forms";
 import { indicatorName } from "@/features/pip/services/plan-title";
+import type { PlanSourceFacts } from "@/features/pip/services/source-facts";
 import { withoutProblems } from "@/utils/form-problems";
 
 type EditablePlan = ImprovementPlanDto & { state: SavePipPlanningRequestDto["expected"]["state"] };
@@ -25,7 +26,7 @@ const FIRST_WEEK = "first-week";
 const CHECK_FIELDS = "Check the highlighted fields.";
 
 interface PlanPlanningFormProps {
-  plan: Pick<EditablePlan, "planId" | "state" | "title" | "enrollmentReason" | "weeks" | "sources" | "linkedEvaluationName" | "linkedEvaluationSnapshotId">;
+  plan: Pick<EditablePlan, "planId" | "state" | "title" | "enrollmentReason" | "weeks" | "linkedEvaluationName" | "linkedEvaluationSnapshotId"> & { sources: PlanSourceFacts[] };
   employee: string;
   backHref: string;
   coverage: ReactNode;

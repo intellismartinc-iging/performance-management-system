@@ -26,7 +26,7 @@ Apply to every request that writes or changes code. No trigger is needed. `/lean
 4. Never cut validation, security, data safety, accessibility, or tests.
 5. End each coding task with a Lean Report: a table of requirement, rung, evidence, and lines written; the deferred items with the trigger that makes each necessary; and the command you ran with its result.
 6. `/lean-code review` reports over-engineering in a diff. `/lean-code audit <dir>` reports it in one folder. `/lean-code debt` lists deferred items. Both report only and change no file.
-7. Load the `lean-code` skill. It reads its own reference files: the reuse ladder, TypeScript rules, function design, design principles, and design patterns.
+7. Load the `write-less-code` skill. It reads its own reference files: the reuse ladder, function shape, design principles, pattern choice, naming, module boundaries, and file splitting.
 
 ## Test-driven development (always on)
 
@@ -84,7 +84,7 @@ Inside that shape, the words follow the Caveman tier `full` by default: short se
 
 Brevity never removes code, commands, paths, error text, negations, units, failed or unverified checks, security warnings, or the confirmation of an irreversible action: write warnings and confirmations in normal prose. The reports that these rules require (Lean Report, red and green runs, security findings) stay, after the answer and before the `Next:` line. When two rules conflict, safety and accuracy win, then shape, then brevity.
 
-These rules are complete on their own. When available, the `caveman` and `adhd-communication-adapter` skills hold examples (the second also in its `references/` folder): open them for an example, not in every session.
+These rules are complete on their own. When available, the `caveman` skill holds examples: open it for an example, not in every session.
 
 ## Project rules
 
@@ -162,7 +162,7 @@ export type CycleStatus = z.infer<typeof cycleStatusSchema>;
 ## Boundaries
 
 - Do not edit `packages/shared-types/src/rows/`. Run `generate`.
-- Do not edit the designer palette (`--base-*`, `--status-*`, `--attendance-*`, `--calendar-*`) in `web/src/styles/colors.css`.
+- Do not edit the designer palette (`--base-*`, `--status-*`) in `web/src/styles/colors.css`.
 - Keep local agent tooling separate from tracked project rules.
 - Do not commit `.env*` except `.env.example`, or any secret.
 - Edit the files the user names, the tests for them, and the handoff that this file requires. Ownership is by module, not by workspace: both developers work across `web`, `backend`, and `packages/*`, and each owns the modules they build. Change a module that the other developer owns only when the task names it, and list the change in the handoff so its owner can review it.
