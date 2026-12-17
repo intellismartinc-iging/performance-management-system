@@ -1,9 +1,11 @@
 import type { ReviewCycleOptionsDto, ReviewCycleReadinessDto } from "@pms/shared-types";
 
 import { CycleDetailsForm } from "@/features/review-cycles/components/cycle-details-form";
+import { CycleVisibilityFields } from "@/features/review-cycles/components/cycle-moved-fields";
 import { CycleReviewSummary } from "@/features/review-cycles/components/cycle-review-summary";
 import { CycleStagesStep } from "@/features/review-cycles/components/cycle-stages-step";
 import { CycleTemplatesStep } from "@/features/review-cycles/components/cycle-templates-step";
+import { EvaluationComponentCards } from "@/features/review-cycles/components/evaluation-component-cards";
 import { ParticipantSelection } from "@/features/review-cycles/components/participant-selection";
 import type { CycleDraft } from "@/features/review-cycles/services/cycle-draft";
 
@@ -40,34 +42,27 @@ export function StepBody({ step, draft, options, errors, selectedEmployees, issu
       );
     case 3:
       return (
-        <CycleTemplatesStep
-          participants={selectedEmployees}
-          kpiTemplates={options.kpiTemplates}
-          behavioralTemplates={options.behavioralTemplates}
-          choices={draft}
-          onChange={onEdit}
-          usesGoals={draft.usesGoals}
-          usesBehavioral={draft.usesBehavioral}
-        />
+        <div className="grid min-w-0 gap-pms-section">
+          <EvaluationComponentCards values={draft} onChange={onEdit} errors={errors} />
+          <CycleTemplatesStep
+            participants={selectedEmployees}
+            kpiTemplates={options.kpiTemplates}
+            behavioralTemplates={options.behavioralTemplates}
+            choices={draft}
+            onChange={onEdit}
+            usesGoals={draft.usesGoals}
+            usesBehavioral={draft.usesBehavioral}
+          />
+        </div>
       );
     case 4:
       return (
-        <CycleStagesStep
-          stages={draft.stages}
-          hrEvaluators={options.hrEvaluators}
-          participantIds={draft.participantIds}
-          onChange={(stages) => onEdit({ stages })}
-          peers={{
-            employees: options.employees,
-            choices: draft.peerChoices,
-            minimum: draft.anonymityMinimum,
-            onChange: (peerChoices) => onEdit({ peerChoices }),
-            onMinimumChange: (anonymityMinimum) => onEdit({ anonymityMinimum }),
-          }}
-          errors={errors}
-        />
+        <div className="grid min-w-0 gap-pms-section">
+          <CycleStagesStep draft={draft} options={options} onEdit={onEdit} errors={errors} />
+          <CycleVisibilityFields values={draft} onChange={onEdit} error={errors?.stageVisibility} />
+        </div>
       );
     default:
-      return <CycleReviewSummary draft={draft} issues={issues} onFix={onStep} />;
+      return <CycleReviewSummary draft={draft} options={options} issues={issues} onFix={onStep} />;
   }
 }

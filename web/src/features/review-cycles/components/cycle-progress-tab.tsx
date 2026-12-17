@@ -1,117 +1,72 @@
 "use client";
 
-import { EVALUATOR_TYPES, type ReviewCycleParticipantDto } from "@pms/shared-types";
-import Link from "next/link";
+import type { ReviewCycleDetailDto, ReviewCycleParticipantDto } from "@pms/shared-types";
 
 import { StatusBadge } from "@/components/atoms/status-badge";
-import { PersonCell } from "@/components/molecules/person-cell";
 import { FilteredTable } from "@/components/organisms/filtered-table";
-import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
-import { EVALUATION_STATUS_LABELS, EVALUATION_STATUS_TONES, EVALUATOR_TYPE_LABELS } from "@/constants/domain-labels";
-import { TABLE_PRIMARY_LINK_CLASS } from "@/constants/table-name-link";
-import { countWork } from "@/features/review-cycles/services/cycle-progress";
-import { matchesStatus, STATUS_FILTER_OPTIONS } from "@/features/review-cycles/services/status-filter";
+import { EVALUATION_STATUS_LABELS, EVALUATION_STATUS_TONES } from "@/constants/domain-labels";
+import { ProgressStageCell, type ReopenTarget } from "@/features/review-cycles/components/progress-stage-cell";
+import { peopleFilters } from "@/features/review-cycles/services/people-filters";
+import { STAGE_WORDS } from "@/features/review-cycles/services/stage-content";
+import { overallStatusOf } from "@/features/review-cycles/services/stage-status";
 
-export interface ReopenTarget {
-  person: ReviewCycleParticipantDto;
-  assignmentId: string;
-}
+export type { ReopenTarget };
 
 interface CycleProgressTabProps {
+  cycle: ReviewCycleDetailDto;
+  participants: readonly ReviewCycleParticipantDto[];
+  /** Given while the cycle is open to changes: a submitted review then offers a reopening. */
+  onReopen?: (target: ReopenTarget) => void;
   /** What the list keeps its state under: one cycle. */
   listKey?: string;
-  participants: readonly ReviewCycleParticipantDto[];
-  /** Given while the cycle is open to changes: each submitted review then offers a reopening. */
-  onReopen?: (target: ReopenTarget) => void;
 }
 
-/** How much of the work of a cycle is done, and every assignment with a way to its response. */
-export function CycleProgressTab({ participants, onReopen, listKey }: CycleProgressTabProps) {
-  const rows = participants.flatMap((person) => person.assignments.map((work) => ({ ...work, person })));
-  const { completed, submitted, total } = countWork(rows);
-  const percent = total === 0 ? 0 : Math.round((completed / total) * 100);
+/** The text columns wrap, so the stage columns fit beside them. */
+const WRAP_CLASS = "block min-w-20 whitespace-normal";
+
+/** Each reviewee against each stage of the cycle. */
+export function CycleProgressTab({ cycle, participants, onReopen, listKey }: CycleProgressTabProps) {
+  // Before the launch there is no assessment, so there is no grid to read.
+  if (participants.every((person) => person.assignments.length === 0)) {
+    return (
+      <p className="rounded-pms-card border border-border bg-card p-4 text-center text-pms-body text-muted-foreground">
+        {cycle.state === "cancelled" ? "No assessments were made." : "Assessments open when the cycle launches."}
+      </p>
+    );
+  }
+  const stages = [...new Set(cycle.stages.toSorted((a, b) => a.sortOrder - b.sortOrder).map((stage) => stage.perspective))];
 
   return (
-    <div className="grid min-w-0 gap-4">
-      <section className="grid gap-2 rounded-pms-card border border-border bg-card p-4">
-        <h3 className="text-pms-section-title">Assignment completion</h3>
-        <div className="flex items-center gap-3">
-          <Progress value={percent} aria-label="Assignment completion" className="flex-1" />
-          <span className="text-pms-label tabular-nums">{percent}%</span>
-        </div>
-        <p className="text-pms-label text-muted-foreground">
-          {`${completed} completed / ${total} assignments · ${submitted} submitted`}
-        </p>
-      </section>
-
-      <FilteredTable
-          caption="Assignments of the cycle"
-          listKey={listKey}
-          rows={rows}
-          getRowId={(row) => row.assignmentId}
-          searchText={(row) => `${row.person.name} ${row.evaluatorName}`}
-          emptyMessage="This cycle has no assignments yet."
-          noMatchMessage="No assignments match these filters."
-          filters={[
-            {
-              id: "type",
-              label: "Review Type",
-              allLabel: "All types",
-              options: EVALUATOR_TYPES.map((value) => ({ value, label: EVALUATOR_TYPE_LABELS[value] })),
-              matches: (row, value) => row.perspective === value,
-            },
-            { id: "status", label: "Status", allLabel: "All Statuses", options: STATUS_FILTER_OPTIONS, matches: matchesStatus },
-          ]}
-          columns={[
-            {
-              id: "employee",
-              heading: "Employee",
-              renderCell: (row) => <PersonCell name={row.person.name} subtitle={row.person.position ?? undefined} />,
-            },
-            { id: "type", heading: "Type", renderCell: (row) => EVALUATOR_TYPE_LABELS[row.perspective] },
-            { id: "reviewer", heading: "Reviewer", renderCell: (row) => row.evaluatorName },
-            {
-              id: "status",
-              heading: "Status",
-              renderCell: (row) =>
-                row.isOverdue ? (
-                  <StatusBadge label="Overdue" tone="alert" />
-                ) : (
-                  <StatusBadge label={EVALUATION_STATUS_LABELS[row.state]} tone={EVALUATION_STATUS_TONES[row.state]} />
-                ),
-            },
-            {
-              id: "action",
-              heading: "Action",
-              renderCell: (row) => (
-                <span className="flex flex-wrap items-center gap-3">
-                <Link
-                  href={`/reviews/${row.assignmentId}?from=cycle`}
-                  className={TABLE_PRIMARY_LINK_CLASS}
-                >
-                  View response
-                  <span className="sr-only">
-                    {" "}
-                    of the {EVALUATOR_TYPE_LABELS[row.perspective]} review of {row.person.name}
-                  </span>
-                </Link>
-                {onReopen && row.state === "submitted" && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="relative z-10 min-h-pms-touch rounded-pms-control"
-                    aria-label={`Reopen the ${EVALUATOR_TYPE_LABELS[row.perspective]} review of ${row.person.name}`}
-                    onClick={() => onReopen({ person: row.person, assignmentId: row.assignmentId })}
-                  >
-                    Reopen
-                  </Button>
-                )}
-                </span>
-              ),
-            },
-          ]}
-        />
-    </div>
+    <FilteredTable
+      caption="Progress of the cycle"
+      listKey={listKey}
+      density="compact"
+      rows={participants}
+      getRowId={(person) => person.participantId}
+      searchText={(person) => person.name}
+      emptyMessage="This cycle has no reviewees."
+      noMatchMessage="No reviewees match these filters."
+      filters={peopleFilters(participants, (person) => person)}
+      columns={[
+        { id: "name", heading: "Reviewee", renderCell: (person) => <span className={`${WRAP_CLASS} font-semibold`}>{person.name}</span> },
+        { id: "department", heading: "Department", renderCell: (person) => <span className={WRAP_CLASS}>{person.department ?? "Not set"}</span> },
+        { id: "position", heading: "Position", renderCell: (person) => <span className={WRAP_CLASS}>{person.position ?? "No position"}</span> },
+        ...stages.map((perspective) => ({
+          id: perspective,
+          heading: STAGE_WORDS[perspective].title,
+          renderCell: (person: ReviewCycleParticipantDto) => (
+            <ProgressStageCell person={person} perspective={perspective} onReopen={onReopen} />
+          ),
+        })),
+        {
+          id: "overall",
+          heading: "Overall Status",
+          renderCell: (person) => {
+            const status = overallStatusOf(person.assignments);
+            return <StatusBadge label={EVALUATION_STATUS_LABELS[status]} tone={EVALUATION_STATUS_TONES[status]} />;
+          },
+        },
+      ]}
+    />
   );
 }

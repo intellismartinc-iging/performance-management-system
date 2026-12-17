@@ -1,14 +1,13 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { Button } from "@/components/ui/button";
 import { toDateInput } from "@/features/review-cycles/services/cycle-draft";
-import { launchConfirmation, scheduleConfirmation } from "@/features/review-cycles/services/launch-confirmation";
+import { LAUNCH_FAILED, launchConfirmation, scheduleConfirmation } from "@/features/review-cycles/services/launch-confirmation";
 
-export const LAUNCH_FAILED = "The cycle was not launched";
 export const SCHEDULE_FAILED = "The cycle was not scheduled";
 export const CANCEL_FAILED = "The cycle was not cancelled";
 
@@ -30,6 +29,8 @@ interface CycleManageProps {
   onCancel: (input: { reason: string }) => Outcome;
   /** Runs an action as a transition and shows its message under the title when it fails. A success redirects. */
   run: (job: () => Outcome, failureTitle: string) => void;
+  /** Save as Draft, which stands between Cancel Cycle and the two ways on. */
+  children?: ReactNode;
 }
 
 /** Why a saved draft cannot launch yet: its problems first, then edits that are not saved. */
@@ -50,6 +51,7 @@ export function CycleManage({
   onSchedule,
   onCancel,
   run,
+  children,
 }: CycleManageProps) {
   const [isLaunching, setIsLaunching] = useState(false);
   const [isCancelling, setIsCancelling] = useState(false);
@@ -64,13 +66,14 @@ export function CycleManage({
     <>
       <Button
         type="button"
+        variant="outline"
         className="min-h-pms-touch rounded-pms-control"
-        disabled={isPending || block !== null}
-        aria-describedby={block ? blockId : undefined}
-        onClick={() => setIsLaunching(true)}
+        disabled={isPending}
+        onClick={() => setIsCancelling(true)}
       >
-        Launch Cycle
+        Cancel Cycle
       </Button>
+      {children}
       {isAhead && onSchedule && (
         <Button
           type="button"
@@ -85,12 +88,12 @@ export function CycleManage({
       )}
       <Button
         type="button"
-        variant="outline"
         className="min-h-pms-touch rounded-pms-control"
-        disabled={isPending}
-        onClick={() => setIsCancelling(true)}
+        disabled={isPending || block !== null}
+        aria-describedby={block ? blockId : undefined}
+        onClick={() => setIsLaunching(true)}
       >
-        Cancel Cycle
+        Launch Cycle
       </Button>
       {block && (
         <p id={blockId} className="basis-full text-pms-label text-muted-foreground">

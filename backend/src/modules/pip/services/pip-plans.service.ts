@@ -10,7 +10,6 @@ import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.
 import { EmployeeStatus } from '../../employees/types/employee-status.enum.js';
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
-import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
@@ -22,7 +21,8 @@ import { PipWeek } from '../entities/pip-week.entity.js';
 import { scopeOf, type FileScope, type ScopeReaders } from '../../202-files/services/file-scope.js';
 import { accessOf, PLAN_NOT_FOUND, type PlanAccess as Access } from './pip-access.js';
 import { dayOf } from '../../review-cycles/services/cycle-facts.js';
-import { readsAfterRelease, UNCHOSEN } from '../../review-cycles/services/result-readers.js';
+import { releasedResultAccess } from '../../review-cycles/services/result-readers.js';
+import { resultVisibilityOf } from '../../review-cycles/services/result-visibility.js';
 
 const isReleasedKpi = (snapshot: EvaluationSnapshot) => Boolean(snapshot.releasedAt) && snapshot.goalsComponentScore != null;
 
@@ -52,18 +52,14 @@ async function summariesOf({ manager, plan, scope, results }: {
   results: EvaluationSnapshot[];
 }): Promise<ImprovementPlanDto['evaluationSummaries']> {
   if (plan.origin !== 'automatic' || results.length === 0) return undefined;
-  const visibility = scope.isAdmin ? [] : await manager.getRepository(CycleResultVisibility).find({
-    where: { cycleId: In(results.map(({ cycleId }) => cycleId)) },
-  });
-  const readersByCycle = new Map(visibility.map((row) => [row.cycleId, row]));
+  const visibility = scope.isAdmin ? undefined : await resultVisibilityOf(manager, results.map(({ cycleId }) => cycleId));
   const summaries: NonNullable<ImprovementPlanDto['evaluationSummaries']> = {};
   for (const { cycleId, evidenceJson, goalsComponentScore } of results) {
     const indicators = evidenceJson?.goals?.indicators;
     if (goalsComponentScore == null || !Array.isArray(indicators)) continue;
-    if (!scope.isAdmin && !readsAfterRelease({
+    if (visibility && releasedResultAccess({
       actorId: scope.actorId, employeeId: plan.employeeId, team: scope.team,
-      readers: readersByCycle.get(cycleId) ?? UNCHOSEN,
-    })) continue;
+    }, visibility.get(cycleId)) !== 'full') continue;
     summaries[cycleId] = {
       goalsComponentScore,
       indicatorCount: indicators.length,

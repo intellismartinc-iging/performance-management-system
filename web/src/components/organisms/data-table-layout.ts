@@ -13,3 +13,6 @@ export const HEAD_ROW_CLASS = "max-sm:flex max-sm:flex-wrap max-sm:items-center"
 export const BODY_ROW_CLASS = "relative max-sm:block max-sm:py-2";
 /** A heading with no control: on a phone each value names itself, so only assistive technology reads it. */
 export const PLAIN_HEAD_CLASS = "max-sm:sr-only";
+/** For a table with many columns: 12 px at the sides of each cell, and headings that may wrap. */
+export const COMPACT_CLASS = "sm:[&_td]:px-3 sm:[&_th]:px-3 sm:[&_thead_button]:whitespace-normal sm:[&_thead_th]:whitespace-normal";
+export type TableDensity = "compact";

@@ -24,6 +24,7 @@ import { AssignmentResponse } from '../entities/assignment-response.entity.js';
 import { Assignment } from '../entities/assignment.entity.js';
 import { CycleParticipant } from '../entities/cycle-participant.entity.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { CycleStage } from '../entities/cycle-stage.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
@@ -70,6 +71,8 @@ interface VisibleReview extends ReviewRows {
   /** The viewer is the evaluator of this assignment. */
   isOwn: boolean;
   access: Access;
+  /** An HR administrator, on a review about somebody else. */
+  administers: boolean;
   /** The employees whom the viewer manages today. Empty for an administrator, who needs no team. */
   team: ReadonlySet<string>;
 }
@@ -279,6 +282,7 @@ export class ReviewAssessmentService {
     @InjectRepository(Accomplishment) private readonly accomplishments: Repository<Accomplishment>,
     @InjectRepository(ManagerAssignment) private readonly managers: Repository<ManagerAssignment>,
     @InjectRepository(CycleResultVisibility) private readonly visibility: Repository<CycleResultVisibility>,
+    @InjectRepository(CycleStageVisibility) private readonly stageVisibility: Repository<CycleStageVisibility>,
     private readonly companies: CompanyResolver,
     private readonly dataSource: DataSource,
   ) {}
@@ -289,7 +293,7 @@ export class ReviewAssessmentService {
    */
   async get(userId: string, assignmentId: string): Promise<ReviewDetailDto> {
     const viewer = await viewerOf(this.users, this.companies, userId);
-    const { assignment, cycle, participant, stage, stages, siblings, versions, isOwn, access, team } = await this.findVisible(viewer, assignmentId);
+    const { assignment, cycle, participant, stage, stages, siblings, versions, isOwn, access, administers, team } = await this.findVisible(viewer, assignmentId);
     const latest = versions[0];
     const isInsider = access === 'insider';
     const people = await peopleOf(this.employees, viewer.company, [participant.employeeId, ...siblings.map((row) => row.evaluatorId)]);
@@ -342,14 +346,14 @@ export class ReviewAssessmentService {
       history: isInsider && mayReadAnswers ? earlierVersions(versions, response, questions) : [],
       // A peer or a direct report answers one review of a colleague, and reads nothing about the others.
       stages:
-        isAnonymous(stage.perspective) && !viewer.isAdmin
+        isAnonymous(stage.perspective) && !administers
           ? []
           : stageCards({
               stages,
               rows: siblings,
               current: assignment,
               nameOfEvaluator: (id) => nameOf(people.get(id)),
-              canOpenAll: viewer.isAdmin,
+              canOpenAll: administers,
             }),
       goals,
     };
@@ -440,6 +444,11 @@ export class ReviewAssessmentService {
       const assignments = manager.getRepository(Assignment);
       const found = cycle && (await assignments.findOne({ where: { assignmentId, cycleId } }));
       if (!cycle || !found) throw new NotFoundException(NOT_FOUND);
+      // A reopening changes the reviews that count for a result, so nobody decides it about themselves.
+      const participant = await manager.getRepository(CycleParticipant).findOne({ where: { participantId: found.participantId } });
+      if (participant?.employeeId === actorId) {
+        throw new ForbiddenException('You cannot reopen a review about yourself. Ask another HR administrator.');
+      }
       const siblings = await assignments.find({
         where: { participantId: found.participantId },
         order: { assignmentId: 'ASC' },
@@ -485,7 +494,9 @@ export class ReviewAssessmentService {
   /**
    * One review that the viewer sees, and how they read it. The evaluator reads it while the
    * cycle is active or completed, an HR administrator of the company in any state, and a
-   * colleague its submitted answers only (D5). A person who lists the row and may not read it
+   * colleague its submitted answers only (D5). About themselves, an HR administrator reads as
+   * any other subject does: the release and the choices of the cycle decide.
+   * A person who lists the row and may not read it
    * learns where it stands. Everyone else gets a 404. The company scope comes from the cycle:
    * an assignment has none of its own.
    */
@@ -506,12 +517,13 @@ export class ReviewAssessmentService {
     const rows: ReviewRows = { assignment, cycle, participant, stage, stages, siblings, versions };
     const isOwn = viewer.actorId !== null && assignment.evaluatorId === viewer.actorId;
     const { actorId, company, isAdmin } = viewer;
+    const administers = isAdmin && participant.employeeId !== actorId;
     const team =
-      !isAdmin && actorId
+      !administers && actorId
         ? await currentTeamOf({ employees: this.employees, managers: this.managers }, company, actorId, dayOf(new Date()))
         : new Set<string>();
-    const found = { ...rows, isOwn, team };
-    if (isAdmin || (isOwn && PARTICIPANT_CYCLE_STATES.includes(cycle.state))) return { ...found, access: 'insider' };
+    const found = { ...rows, isOwn, team, administers };
+    if (administers || (isOwn && PARTICIPANT_CYCLE_STATES.includes(cycle.state))) return { ...found, access: 'insider' };
     if (await this.readsAsColleague(actorId, rows, team)) return { ...found, access: 'colleague' };
     const listed = { cycleState: cycle.state, subjectId: participant.employeeId, team, evaluatorId: assignment.evaluatorId };
     if (isListed(actorId, listed)) return { ...found, access: 'row' };
@@ -522,7 +534,11 @@ export class ReviewAssessmentService {
   private async readsAsColleague(actorId: string | null, rows: ReviewRows, team: ReadonlySet<string>): Promise<boolean> {
     const { cycle, participant, stage, stages, siblings, versions } = rows;
     if (!actorId || !versions.some((version) => version.status === 'submitted')) return false;
-    const stored = await this.visibility.findOne({ where: { cycleId: cycle.cycleId } });
+    const where = { cycleId: cycle.cycleId };
+    const [stored, stageVisibility] = await Promise.all([
+      this.visibility.findOne({ where }),
+      cycle.releasedAt ? this.stageVisibility.find({ where }) : [],
+    ]);
     return readsColleagueReview({
       actorId,
       cycle,
@@ -531,6 +547,7 @@ export class ReviewAssessmentService {
       stages,
       assignments: siblings,
       readers: readersOf({}, stored),
+      stageVisibility,
       team,
     });
   }

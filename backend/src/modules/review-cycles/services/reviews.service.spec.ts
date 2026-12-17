@@ -148,6 +148,12 @@ describe('ReviewsService.list', () => {
       expect((await list()).totalItems).toBe(5);
     });
 
+    it('lists the reviews about themselves as any subject sees them, so none leads to a review that does not open', async () => {
+      signIn('admin', IGING);
+
+      expect((await ids()).sort()).toEqual([guid(301), guid(302), guid(303), guid(304)]);
+    });
+
     it('shows the cycle, the people by name, the stage, the state, and the deadline, in the shared shape', async () => {
       const page = await list({ perspective: 'manager', cycleId: ACTIVE });
 

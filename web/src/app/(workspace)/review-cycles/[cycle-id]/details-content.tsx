@@ -1,4 +1,6 @@
+import type { ComponentProps } from "react";
 import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
 
 import { CycleDetails } from "@/features/review-cycles/components/cycle-details";
 import { ReviewCycleNotice } from "@/features/review-cycles/components/review-cycles-content";
@@ -17,10 +19,35 @@ import {
   getReviewCycleParticipants,
   getReviewCycleReadiness,
 } from "@/features/review-cycles/services/review-cycle-reader";
+import { CycleDetailsHeader } from "@/features/review-cycles/components/cycle-details-header";
+import { getBehavioralTemplates } from "@/features/review-templates/services/behavioral-template-reader";
+import { getGoalTemplates } from "@/features/review-templates/services/goal-template-reader";
+import { workspaceDay } from "@/utils/workspace-date";
 
 export interface DetailsContentProps {
   params: Promise<{ "cycle-id": string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+/** A read that failed keeps the heading of the page and its way back. */
+function failed(kind: ComponentProps<typeof ReviewCycleNotice>["kind"]) {
+  return (
+    <div className="grid w-full min-w-0 content-start">
+      <CycleDetailsHeader />
+      <div className="px-pms-gutter py-4">
+        <ReviewCycleNotice kind={kind} />
+      </div>
+    </div>
+  );
+}
+
+/** The names of every template of the company by id, or null when either list cannot be read. */
+async function templateNamesOf(): Promise<Record<string, string> | null> {
+  const [goals, behavioral] = await Promise.all([getGoalTemplates(), getBehavioralTemplates()]);
+  if (goals.kind !== "ok" || behavioral.kind !== "ok") return null;
+  return Object.fromEntries(
+    [...goals.data, ...behavioral.data].flatMap(({ templateId, name }) => (name ? [[templateId, name]] : [])),
+  );
 }
 
 /** One cycle that is past its draft. A draft opens in the wizard. */
@@ -33,23 +60,29 @@ export async function DetailsContent({ params, searchParams }: DetailsContentPro
   ]);
 
   if (cycle.kind === "not_found") notFound();
-  if (cycle.kind !== "ok") return <ReviewCycleNotice kind={cycle.kind} />;
+  if (cycle.kind !== "ok") return failed(cycle.kind);
   if (cycle.data.state === "draft") redirect(`/review-cycles/${cycleId}/edit`);
-  if (participants.kind !== "ok") return <ReviewCycleNotice kind={participants.kind} />;
-  if (results.kind !== "ok") return <ReviewCycleNotice kind={results.kind} />;
+  if (participants.kind !== "ok") return failed(participants.kind);
+  if (results.kind !== "ok") return failed(results.kind);
 
   // Readiness is read for a scheduled cycle only: it says what would block the activation.
   const readiness = cycle.data.state === "scheduled" ? await getReviewCycleReadiness(cycleId) : null;
-  if (readiness && readiness.kind !== "ok") return <ReviewCycleNotice kind={readiness.kind} />;
+  if (readiness && readiness.kind !== "ok") return failed(readiness.kind);
 
   // The history is read for its tab only, and a failed read keeps the rest of the page.
   const history = search.tab === "history" ? await getCycleHistory(cycleId) : null;
+  // The template names are read for the Reviewees tab only.
+  const templateNames = search.tab === "participants" ? await templateNamesOf() : {};
+  // "Days remaining" counts from today, so the page waits for a request.
+  await connection();
 
   return (
     <CycleDetails
       key={cycleId}
       cycle={cycle.data}
       participants={participants.data}
+      today={workspaceDay(new Date())}
+      templateNames={templateNames}
       tab={typeof search.tab === "string" ? search.tab : "overview"}
       onCancel={cancelReviewCycle.bind(null, cycleId)}
       onExtend={extendReviewCycle.bind(null, cycleId)}

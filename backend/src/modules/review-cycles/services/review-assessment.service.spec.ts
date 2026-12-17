@@ -17,6 +17,7 @@ import { AssignmentResponse } from '../entities/assignment-response.entity.js';
 import { Assignment } from '../entities/assignment.entity.js';
 import { CycleParticipant } from '../entities/cycle-participant.entity.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { CycleStage } from '../entities/cycle-stage.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
@@ -89,6 +90,7 @@ function world() {
     ]),
     responses: table('responseId', []),
     visibility: table('cycleId', [] as Row[]),
+    stageVisibility: table('perspective', [] as Row[]),
     audit: table('eventId', []),
     accomplishments: table('accomplishmentId', []),
     managers: table('assignmentId', []),
@@ -178,6 +180,7 @@ describe('ReviewAssessmentService', () => {
       [Assignment, db.assignments],
       [AssignmentResponse, db.responses],
       [CycleResultVisibility, db.visibility],
+      [CycleStageVisibility, db.stageVisibility],
       [AuditEvent, db.audit],
       [Accomplishment, db.accomplishments],
       [ManagerAssignment, db.managers],
@@ -519,6 +522,13 @@ describe('ReviewAssessmentService', () => {
         respond(assignmentId, 'submitted', { [Q_RATE]: score });
       }
       db.accomplishments.rows.push({ accomplishmentId: 'acc-1', participantId: 'p-1', status: 'verified' });
+    });
+
+    it.each([['their own', SELF], ['of their manager', MANAGER]])('refuses an administrator a review about themselves, %s', async (_whose, assignmentId) => {
+      Object.assign(db.participants.rows[0] as Row, { employeeId: HR });
+
+      await expect(reopen(assignmentId)).rejects.toBeInstanceOf(ForbiddenException);
+      refused();
     });
 
     it('opens the review again with a draft copy that keeps the reason, and leaves the old version as it was', async () => {
@@ -1085,11 +1095,13 @@ describe('ReviewAssessmentService', () => {
 
         it('reads the submitted answers of an earlier stage when the cycle allows it, read only', async () => {
           choose({ earlierAnswersVisible: true });
+          db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'self', employeeVisible: false, managerVisible: false });
 
           const review = await service.get('manager', SELF);
 
           expect(review).toMatchObject({ ...READ_ONLY, response: { version: 1, status: 'submitted' } });
           expect(review.response?.answers).toHaveLength(1);
+          expect(db.stageVisibility.find).not.toHaveBeenCalled();
         });
 
         it('reads it as the reviewer of the HR stage too', async () => {
@@ -1198,6 +1210,17 @@ describe('ReviewAssessmentService', () => {
           expect(await service.get('new-manager', SELF)).toMatchObject({ ...READ_ONLY, response: { version: 1 } });
         });
 
+        it('uses the submitted stage cell after release without blocking the evaluator', async () => {
+          db.stageVisibility.rows.push(
+            { cycleId: CYCLE, perspective: 'self', employeeVisible: false, managerVisible: false },
+            { cycleId: CYCLE, perspective: 'manager', employeeVisible: true, managerVisible: false },
+          );
+
+          await restricted('new-manager', SELF);
+          expect((await service.get('user', MANAGER)).response?.version).toBe(1);
+          expect((await service.get('manager', MANAGER)).response?.version).toBe(1);
+        });
+
         it('shows no earlier version to either of them', async () => {
           submitted(MANAGER, 2);
 
@@ -1279,6 +1302,55 @@ describe('ReviewAssessmentService', () => {
     it('keeps the access of the evaluator who holds the assignment, whoever the manager is now (Rev-007)', async () => {
       expect(await service.get('manager', MANAGER)).toMatchObject({ assignmentId: MANAGER });
       await expect(service.get('new-manager', MANAGER)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    describe('an HR administrator reading a review about themselves', () => {
+      const cycleRow = () => db.cycles.rows[0] as Row;
+      const cardIds = async (assignmentId: string) =>
+        (await service.get('admin', assignmentId)).stages.map((stage) => stage.assignmentId);
+
+      beforeEach(() => {
+        Object.assign(db.participants.rows[0] as Row, { employeeId: HR });
+        set(SELF, { evaluatorId: HR });
+        set(HR_REVIEW, { evaluatorId: NEW_BOSS });
+        set(MANAGER, { state: 'submitted' });
+        respond(MANAGER, 'submitted', {});
+      });
+
+      it('withholds the review of the manager while the cycle runs', async () => {
+        expect(await service.get('admin', MANAGER)).toMatchObject(WITHHELD);
+      });
+
+      it.each(['cancelled', 'draft', 'scheduled'])('answers 404 while the cycle is %s', async (state) => {
+        Object.assign(cycleRow(), { state });
+
+        await expect(service.get('admin', MANAGER)).rejects.toBeInstanceOf(NotFoundException);
+      });
+
+      it.each([
+        [true, false],
+        [false, true],
+      ])('follows the Employee cell after the release: visible %s, restricted %s', async (employeeVisible, isRestricted) => {
+        Object.assign(cycleRow(), { state: 'completed', releasedAt: day('2026-11-26') });
+        db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'manager', employeeVisible, managerVisible: true });
+
+        const review = await service.get('admin', MANAGER);
+
+        expect(review).toMatchObject({ isRestricted, canEdit: false, history: [] });
+        expect(review.stages.every((stage) => stage.assignmentId === null)).toBe(true);
+      });
+
+      it('still answers the self review, and opens no other review from its cards', async () => {
+        expect(await service.get('admin', SELF)).toMatchObject({ isRestricted: false, canEdit: true });
+        expect(await cardIds(SELF)).toEqual([null, null, null]);
+      });
+
+      it('shows nothing of the other stages beside an anonymous review', async () => {
+        db.stages.rows.push({ stageId: 'st-peer', cycleId: CYCLE, perspective: 'peer', sortOrder: 2 });
+        db.assignments.rows.push(assignmentRow(guid(304), NEW_BOSS, 'st-peer', 'submitted', '2026-12-11'));
+
+        expect(await service.get('admin', guid(304))).toMatchObject(WITHHELD);
+      });
     });
   });
 });

@@ -233,7 +233,7 @@ describe("the cycle wizard", () => {
     render(<CycleSetupStepper currentStep={1} furthestStep={5} onStepChange={vi.fn()} />);
 
     const text = screen.getByRole("list").textContent ?? "";
-    const names = ["Cycle Details", "Select Participants", "Evaluation Setup", "Assessment Workflow", "Review & Launch"];
+    const names = ["Cycle Details", "Select Reviewees", "Evaluation Setup", "Assessment Workflow", "Review & Launch"];
     expect(names.map((name) => text.indexOf(name)).every((at, index, all) => at >= 0 && (index === 0 || at > all[index - 1]!))).toBe(true);
   });
 
@@ -243,33 +243,34 @@ describe("the cycle wizard", () => {
         participants={[{ employeeId: "00000000-0000-0000-0000-000000000027", name: "Iging", position: "Software Engineer", department: "IT", employeeCode: "EMP-001", managerId: null, managerName: null }]}
         kpiTemplates={[]}
         behavioralTemplates={[]}
-        choices={{ kpiChoices: {}, behavioralDefaultId: "", behavioralOverrides: {} }}
+        choices={{ kpiChoices: {}, kpiPositionChoices: {}, behavioralPositionChoices: {} }}
         onChange={vi.fn()}
       />,
     );
 
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      "Goals Performance",
-      "Behavioral Performance",
-    ]);
-    expect(headings()).toContain("Applicable KPI Goal Template");
+    const goals = screen.getByRole("combobox", { name: /Goals Performance Template/ });
+    const behavior = screen.getByRole("combobox", { name: /Behavioral Performance Template/ });
+    expect(goals.compareDocumentPosition(behavior) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("reviews the draft under the words of the fields", () => {
-    render(<CycleReviewSummary draft={newCycleDraft()} />);
+    render(<CycleReviewSummary draft={newCycleDraft()} options={{ employees: [], kpiTemplates: [], behavioralTemplates: [], hrEvaluators: [] }} />);
 
-    expect(screen.getByRole("heading", { name: "Review & Launch" })).toBeTruthy();
-    expect(screen.getByText("Saving keeps the cycle as a draft. Open the saved draft to launch it from this step.")).toBeTruthy();
+    // The card of the step holds the heading: the summary is a region under it.
+    expect(screen.getByRole("region", { name: "What the cycle holds" })).toBeTruthy();
+    expect(screen.getByText("Save as Draft keeps the cycle to launch later. Launch Cycle starts it now.")).toBeTruthy();
     expect(screen.getAllByRole("term").map((term) => term.textContent)).toEqual([
       "Cycle Name",
       "Review Type",
+      "Assessment Kickoff",
+      "Description",
       "Evaluation Period",
-      "Assessment Start Date",
       "Employee Accomplishment Deadline",
       "Manager Verification Deadline",
-      "Description",
-      "Components",
-      "Participants",
+      "Self-Assessment Deadline",
+      "Manager Assessment Deadline",
+      "HR Assessment Deadline",
+      "HR evaluator",
     ]);
   });
 });

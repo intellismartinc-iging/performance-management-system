@@ -26,28 +26,43 @@ beforeEach(() => {
   push.mockReset();
 });
 
-function renderWizard(onSave = vi.fn(async () => ({ message: "" }))) {
-  render(<CycleWizard options={OPTIONS} onSave={onSave} backHref={BACK} />);
+type LaunchNew = (body: unknown) => Promise<{ message: string }>;
+
+function renderWizard(
+  onSave = vi.fn(async () => ({ message: "" })),
+  onLaunchNew = vi.fn<LaunchNew>(async () => ({ message: "" })),
+) {
+  render(<CycleWizard options={OPTIONS} onSave={onSave} onLaunchNew={onLaunchNew} backHref={BACK} />);
   return onSave;
 }
 
-const next = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Continue" }));
+type User = ReturnType<typeof userEvent.setup>;
 
-async function fillEverything(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByLabelText("Cycle Name"), "CY2027-Q1");
-  fireEvent.change(screen.getByLabelText("Evaluation Period Start"), { target: { value: "2027-01-01" } });
-  fireEvent.change(screen.getByLabelText("Evaluation Period End"), { target: { value: "2027-03-31" } });
-  fireEvent.change(screen.getByLabelText("Assessment Start Date"), { target: { value: "2027-04-01" } });
-  fireEvent.change(screen.getByLabelText("Manager Verification Deadline"), { target: { value: "2027-04-10" } });
+const next = (user: User) => user.click(screen.getByRole("button", { name: "Continue" }));
+const openStep = (user: User, name: string) =>
+  user.click(within(screen.getByRole("navigation", { name: "Review cycle setup" })).getByRole("button", { name: new RegExp(name) }));
+const boxes = () => within(screen.getByRole("navigation", { name: "Review cycle setup" })).getAllByRole("button");
+
+/** Fills the first step, and leaves it on screen. */
+async function fillDetails(user: User) {
+  await user.type(screen.getByLabelText(/^Cycle Name/), "CY2027-Q1");
+  fireEvent.change(screen.getByLabelText(/^Evaluation Start Date/), { target: { value: "2027-01-01" } });
+  fireEvent.change(screen.getByLabelText(/^Evaluation End Date/), { target: { value: "2027-03-31" } });
+  fireEvent.change(screen.getByLabelText(/^Assessment Start Date/), { target: { value: "2027-04-01" } });
+}
+
+async function fillEverything(user: User) {
+  await fillDetails(user);
   await next(user);
   await user.click(screen.getByRole("checkbox", { name: "Select Iging DotTech" }));
   await next(user);
-  await user.click(screen.getByRole("combobox", { name: "Default behavioral template" }));
+  await user.click(screen.getByRole("combobox", { name: /Behavioral Performance Template/ }));
   await user.click(await screen.findByRole("option", { name: "Quarterly review · v1" }));
   await next(user);
-  fireEvent.change(screen.getByLabelText("Self-Assessment Deadline"), { target: { value: "2027-04-07" } });
-  fireEvent.change(screen.getByLabelText("Managerial Assessment Deadline"), { target: { value: "2027-04-14" } });
-  fireEvent.change(screen.getByLabelText("HR Assessment Deadline"), { target: { value: "2027-04-21" } });
+  fireEvent.change(screen.getByLabelText(/^Manager Verification Deadline/), { target: { value: "2027-04-10" } });
+  fireEvent.change(screen.getByLabelText(/^Self-Assessment Deadline/), { target: { value: "2027-04-07" } });
+  fireEvent.change(screen.getByLabelText(/^Manager Assessment Deadline/), { target: { value: "2027-04-14" } });
+  fireEvent.change(screen.getByLabelText(/^HR Assessment Deadline/), { target: { value: "2027-04-21" } });
   await user.click(screen.getByRole("combobox", { name: "HR evaluator" }));
   await user.click(await screen.findByRole("option", { name: "Lebron James" }));
   await next(user);
@@ -57,13 +72,12 @@ describe("CycleWizard, steps", () => {
   it("names the five steps that the wizard has", () => {
     renderWizard();
 
-    const steps = within(screen.getByRole("navigation", { name: "Review cycle setup" })).getAllByRole("button");
-    expect(steps.map((step) => step.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-      "1.Cycle Details",
-      "2.Select Participants",
-      "3.Evaluation Setup",
-      "4.Assessment Workflow",
-      "5.Review & Launch",
+    expect(boxes().map((box) => box.textContent)).toEqual([
+      "1Cycle Details",
+      "2Select Reviewees",
+      "3Evaluation Setup",
+      "4Assessment Workflow",
+      "5Review & Launch",
     ]);
   });
 
@@ -80,31 +94,216 @@ describe("CycleWizard, steps", () => {
     const user = userEvent.setup();
     renderWizard();
 
-    expect(screen.getByLabelText("Cycle Name")).toBeTruthy();
+    expect(screen.getByLabelText(/^Cycle Name/)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Back" })).toBeNull();
-    await next(user);
-    expect(screen.getByRole("button", { name: "Back" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: "Select Iging DotTech" })).toBeTruthy();
-    await next(user);
-    expect(screen.getByRole("combobox", { name: "Default behavioral template" })).toBeTruthy();
-    await next(user);
-    expect(screen.getByLabelText("Self-Assessment Deadline")).toBeTruthy();
-    await next(user);
+    await fillEverything(user);
     expect(screen.getByRole("heading", { name: "Review & Launch" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
 
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect(screen.getByLabelText("Self-Assessment Deadline")).toBeTruthy();
+    expect(screen.getByLabelText(/^Self-Assessment Deadline/)).toBeTruthy();
   });
 
   it("shows the selected participants in the templates step", async () => {
     const user = userEvent.setup();
     renderWizard();
+    await fillDetails(user);
     await next(user);
     await user.click(screen.getByRole("checkbox", { name: "Select Iging DotTech" }));
     await next(user);
 
-    expect(screen.getByText("Matched: Engineer goals · v1")).toBeTruthy();
+    const card = within(screen.getByRole("group", { name: "Software Engineer" }));
+    expect(card.getByRole("combobox", { name: /Goals Performance Template/ })).toHaveTextContent("Engineer goals · v1");
+  });
+
+  it("stays on the step and takes the focus to a weight that does not total 100", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillDetails(user);
+    await next(user);
+    await next(user);
+    const behavior = () => screen.getByRole("textbox", { name: "Behavioral Performance weight, percent" });
+    await user.clear(screen.getByRole("textbox", { name: "Goals Performance weight, percent" }));
+    await user.type(screen.getByRole("textbox", { name: "Goals Performance weight, percent" }), "70");
+
+    await next(user);
+
+    expect(behavior()).toHaveAccessibleDescription("The weights must total 100%.");
+    expect(behavior()).toHaveFocus();
+  });
+
+  it("asks for a whole number where a weight cannot be read", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillDetails(user);
+    await next(user);
+    await next(user);
+    const goals = () => screen.getByRole("textbox", { name: "Goals Performance weight, percent" });
+    await user.clear(goals());
+
+    await next(user);
+
+    expect(goals()).toHaveAccessibleDescription("Enter a whole number from 1 to 99.");
+    expect(goals()).toHaveFocus();
+  });
+});
+
+describe("CycleWizard, the frame", () => {
+  // The pager of a table looks for this mark to show a new page from its top.
+  it("marks the box that scrolls the step on a high screen as a scrolling body", () => {
+    renderWizard();
+
+    const box = document.querySelector<HTMLElement>('[data-slot="pinned-body"] [data-slot="pinned-body"]')!;
+    expect(box).toHaveClass("tall:overflow-y-auto");
+    expect(within(box).getByLabelText(/^Cycle Name/)).toBeTruthy();
+  });
+
+  it("keeps the back link, the title, and the stepper in the header, and the buttons in the footer", () => {
+    renderWizard();
+
+    const header = document.querySelector<HTMLElement>('[data-slot="record-header"]')!;
+    expect(within(header).getByRole("link", { name: /back to cycles/i })).toBeTruthy();
+    expect(within(header).getByRole("heading", { level: 1 })).toBeTruthy();
+    expect(within(header).getByRole("navigation", { name: "Review cycle setup" })).toBeTruthy();
+    const footer = document.querySelector<HTMLElement>('[data-slot="wizard-footer"]')!;
+    expect(within(footer).getAllByRole("button").map((button) => button.textContent)).toEqual(["Save as Draft", "Continue"]);
+    // A reason under Launch Cycle makes the end of the footer taller: Back stays level with the buttons.
+    expect(footer).toHaveClass("items-start");
+  });
+
+  it("scrolls the card of the step and the step in one box, apart from the header", () => {
+    renderWizard();
+
+    const body = screen.getByRole("region", { name: "Review cycle step" });
+    expect(within(body).getByRole("heading", { level: 2, name: "Cycle Details" })).toBeTruthy();
+    expect(within(body).getByText("Step 1 of 5")).toBeTruthy();
+    expect(within(body).getByLabelText(/^Cycle Name/)).toBeTruthy();
+  });
+
+  it("takes no focus when the page opens, and gives it to the title of the next step", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    expect(document.activeElement).toBe(document.body);
+    await fillDetails(user);
+
+    await next(user);
+
+    expect(document.activeElement).toBe(screen.getByRole("heading", { level: 2, name: "Select Reviewees" }));
+  });
+});
+
+describe("CycleWizard, Continue", () => {
+  it("stays on a step with a missing field, says so under the field, and puts the focus there", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+
+    await next(user);
+
+    const name = screen.getByLabelText(/^Cycle Name/);
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(name);
+    expect(screen.queryByRole("checkbox", { name: "Select Iging DotTech" })).toBeNull();
+  });
+
+  it("says that an empty date is required, in the words of the other fields", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+
+    await next(user);
+
+    // The name, both days of the period, and the assessment start.
+    expect(screen.getAllByText("This field is required.")).toHaveLength(4);
+    expect(screen.queryByText(/Invalid ISO/)).toBeNull();
+  });
+
+  it("stays on a step whose fields contradict each other", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillDetails(user);
+    fireEvent.change(screen.getByLabelText(/^Evaluation End Date/), { target: { value: "2026-12-01" } });
+
+    await next(user);
+
+    expect(screen.getByText("The period end cannot be before the period start.")).toBeTruthy();
+  });
+
+  it("takes the focus to the first wrong field of the workflow step, inside the self card", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillDetails(user);
+    await next(user);
+    await user.click(screen.getByRole("checkbox", { name: "Select Iging DotTech" }));
+    await next(user);
+    await next(user);
+
+    await next(user);
+
+    expect(screen.getByLabelText(/^Manager Verification Deadline/)).toHaveFocus();
+  });
+
+  it("does not call a step done while one of its fields is wrong", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillEverything(user);
+    await openStep(user, "Cycle Details");
+    await user.clear(screen.getByLabelText(/^Cycle Name/));
+    await openStep(user, "Review & Launch");
+
+    expect(boxes().map((box) => box.textContent?.includes("(completed)"))).toEqual([false, true, true, true, false]);
+  });
+});
+
+describe("CycleWizard, launching a new cycle", () => {
+  it("offers Launch Cycle, and nothing to cancel, on the last step", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillEverything(user);
+
+    const footer = document.querySelector<HTMLElement>('[data-slot="wizard-footer"]')!;
+    expect(within(footer).getAllByRole("button").map((button) => button.textContent)).toEqual(["Back", "Save as Draft", "Launch Cycle"]);
+  });
+
+  it("asks first, says that the cycle is saved first, and launches only on a yes", async () => {
+    const user = userEvent.setup();
+    const onLaunchNew = vi.fn<LaunchNew>(async () => ({ message: "" }));
+    renderWizard(undefined, onLaunchNew);
+    await fillEverything(user);
+
+    await user.click(screen.getByRole("button", { name: "Launch Cycle" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Launch this cycle?" });
+    expect(dialog.textContent).toContain("CY2027-Q1");
+    expect(dialog.textContent).toContain("The cycle is saved first. If it cannot launch, it stays a draft.");
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(onLaunchNew).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Launch Cycle" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Launch Cycle" }));
+
+    expect(onLaunchNew).toHaveBeenCalledWith(expect.objectContaining({ name: "CY2027-Q1" }));
+  });
+
+  it("opens the step that owns the first problem instead of asking", async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    await fillEverything(user);
+    await openStep(user, "Cycle Details");
+    await user.clear(screen.getByLabelText(/^Cycle Name/));
+    await openStep(user, "Review & Launch");
+
+    await user.click(screen.getByRole("button", { name: "Launch Cycle" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(screen.getByLabelText(/^Cycle Name/).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("shows why the save before the launch was refused", async () => {
+    const user = userEvent.setup();
+    renderWizard(undefined, vi.fn<LaunchNew>(async () => ({ message: "The cycle could not be saved. Try again." })));
+    await fillEverything(user);
+    await user.click(screen.getByRole("button", { name: "Launch Cycle" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Launch Cycle" }));
+
+    expect((await screen.findByRole("alert")).textContent).toContain("The cycle was not launched");
   });
 });
 
@@ -129,15 +328,15 @@ describe("CycleWizard, saving", () => {
   it("opens the step that owns the first problem, and shows the message there, when the draft breaks a rule", async () => {
     const user = userEvent.setup();
     const onSave = renderWizard();
-    await next(user);
-    await next(user);
-    await next(user);
-    await next(user);
+    await fillEverything(user);
+    await openStep(user, "Cycle Details");
+    await user.clear(screen.getByLabelText(/^Cycle Name/));
+    await openStep(user, "Assessment Workflow");
 
     await user.click(screen.getByRole("button", { name: "Save as Draft" }));
 
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("Cycle Name").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByLabelText(/^Cycle Name/).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("This field is required.")).toBeTruthy();
   });
 
@@ -153,7 +352,7 @@ describe("CycleWizard, saving", () => {
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(screen.getByRole("button", { name: "Back" }));
     await user.click(screen.getByRole("button", { name: "Back" }));
-    expect((screen.getByLabelText("Cycle Name") as HTMLInputElement).value).toBe("CY2027-Q1");
+    expect((screen.getByLabelText(/^Cycle Name/) as HTMLInputElement).value).toBe("CY2027-Q1");
   });
 });
 
@@ -171,7 +370,7 @@ describe("CycleWizard, leaving the page", () => {
   it("asks before it leaves with unsaved changes, and goes back only on Leave", async () => {
     const user = userEvent.setup();
     renderWizard();
-    await user.type(screen.getByLabelText("Cycle Name"), "CY");
+    await user.type(screen.getByLabelText(/^Cycle Name/), "CY");
     await user.click(screen.getByRole("link", { name: BACK_LINK }));
 
     expect(await screen.findByText("Leave without saving?")).toBeTruthy();
@@ -189,7 +388,7 @@ describe("CycleWizard, leaving the page", () => {
     window.dispatchEvent(untouched);
     expect(untouched.defaultPrevented).toBe(false);
 
-    await user.type(screen.getByLabelText("Cycle Name"), "CY");
+    await user.type(screen.getByLabelText(/^Cycle Name/), "CY");
     const edited = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(edited);
     expect(edited.defaultPrevented).toBe(true);
@@ -211,12 +410,12 @@ describe("CycleWizard, leaving the page", () => {
       );
     }
     render(<Host />);
-    await user.type(screen.getByLabelText("Cycle Name"), "CY2027-Q1");
+    await user.type(screen.getByLabelText(/^Cycle Name/), "CY2027-Q1");
 
     await user.click(screen.getByRole("button", { name: "toggle" }));
     await user.click(screen.getByRole("button", { name: "toggle" }));
 
-    expect((screen.getByLabelText("Cycle Name") as HTMLInputElement).value).toBe("");
+    expect((screen.getByLabelText(/^Cycle Name/) as HTMLInputElement).value).toBe("");
     const stillDirty = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(stillDirty);
     expect(stillDirty.defaultPrevented).toBe(false);
@@ -236,7 +435,10 @@ describe("CycleWizard, editing a saved draft", () => {
     usesGoals: true,
     usesBehavioral: true,
     participantIds: [IGING],
-    behavioralDefaultId: BEH,
+    goalsWeight: "50",
+    behavioralWeight: "50",
+    kpiPositionChoices: {},
+    behavioralPositionChoices: { "Software Engineer": BEH },
     stages: [
       { perspective: "self", deadline: "2027-04-07", evaluatorId: "" },
       { perspective: "manager", deadline: "2027-04-14", evaluatorId: "" },
@@ -257,8 +459,8 @@ describe("CycleWizard, editing a saved draft", () => {
     renderEdit();
 
     expect(screen.getByRole("heading", { level: 1, name: "Edit Review Cycle" })).toBeTruthy();
-    expect((screen.getByLabelText("Cycle Name") as HTMLInputElement).value).toBe("CY2027-Q1");
-    expect((screen.getByLabelText("Manager Verification Deadline") as HTMLInputElement).value).toBe("2027-04-10");
+    expect((screen.getByLabelText(/^Cycle Name/) as HTMLInputElement).value).toBe("CY2027-Q1");
+    expect((screen.getByLabelText(/^Assessment Start Date/) as HTMLInputElement).value).toBe("2027-04-01");
   });
 
   it("has nothing to discard until the user edits: no prompt on the back link, and no tab close prompt", async () => {
@@ -274,7 +476,7 @@ describe("CycleWizard, editing a saved draft", () => {
   it("asks before it leaves once the user changed the saved draft", async () => {
     const user = userEvent.setup();
     renderEdit();
-    await user.type(screen.getByLabelText("Cycle Name"), " v2");
+    await user.type(screen.getByLabelText(/^Cycle Name/), " v2");
 
     await user.click(screen.getByRole("link", { name: /back to cycles/i }));
 
@@ -294,7 +496,33 @@ describe("CycleWizard, editing a saved draft", () => {
     expect(within(list).getByText(/choose a published KPI goal template/)).toBeTruthy();
 
     await user.click(within(list).getByRole("button", { name: "Fix in Evaluation Setup" }));
-    expect(screen.getByRole("combobox", { name: "Default behavioral template" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Position Template Assignments" })).toBeTruthy();
+  });
+
+  it("keeps a search of the review step apart from the search of the reviewees step", async () => {
+    const user = userEvent.setup();
+    renderEdit([]);
+    await user.click(screen.getByRole("button", { name: "Review & Launch" }));
+    await user.type(screen.getByRole("searchbox", { name: "Search" }), "zzz");
+
+    await user.click(screen.getByRole("button", { name: /select reviewees/i }));
+
+    expect((screen.getByRole("searchbox", { name: "Search" }) as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("checkbox", { name: "Select Iging DotTech" })).toBeTruthy();
+  });
+
+  it("marks nothing as wrong on the review step, also after a refused step", async () => {
+    const user = userEvent.setup();
+    renderEdit([]);
+    await openStep(user, "Assessment Workflow");
+    fireEvent.change(screen.getByLabelText(/^Self-Assessment Deadline/), { target: { value: "" } });
+    await next(user);
+    expect(screen.getByLabelText(/^Self-Assessment Deadline/).getAttribute("aria-invalid")).toBe("true");
+
+    await openStep(user, "Review & Launch");
+
+    const body = screen.getByRole("region", { name: "Review cycle step" });
+    expect(body.querySelectorAll('[aria-invalid="true"]')).toHaveLength(0);
   });
 
   it("says the draft has no problem when readiness found none", async () => {
@@ -308,12 +536,12 @@ describe("CycleWizard, editing a saved draft", () => {
   it("says on the participants step and on the review step how many saved participants a save removes", async () => {
     const user = userEvent.setup();
     renderEdit([], undefined, 2);
-    await user.click(screen.getByRole("button", { name: /select participants/i }));
+    await user.click(screen.getByRole("button", { name: /select reviewees/i }));
 
-    expect(screen.getByText("2 saved participants are no longer active in your company. A save removes them.")).toBeTruthy();
+    expect(screen.getByText("2 saved reviewees are no longer active in your company. A save removes them.")).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Review & Launch" }));
-    expect(screen.getByText("2 saved participants are no longer active in your company. A save removes them.")).toBeTruthy();
+    expect(screen.getByText("2 saved reviewees are no longer active in your company. A save removes them.")).toBeTruthy();
   });
 
   it("says nothing about removed participants when none were removed", async () => {
@@ -326,9 +554,9 @@ describe("CycleWizard, editing a saved draft", () => {
   it("uses the singular for one removed participant", async () => {
     const user = userEvent.setup();
     renderEdit([], undefined, 1);
-    await user.click(screen.getByRole("button", { name: /select participants/i }));
+    await user.click(screen.getByRole("button", { name: /select reviewees/i }));
 
-    expect(screen.getByText("1 saved participant is no longer active in your company. A save removes it.")).toBeTruthy();
+    expect(screen.getByText("1 saved reviewee is no longer active in your company. A save removes it.")).toBeTruthy();
   });
 
   it("says that the list of problems describes the saved draft, and tells HR to save to check again", async () => {
@@ -366,12 +594,12 @@ describe("CycleWizard, editing a saved draft", () => {
       );
     }
     render(<Host />);
-    await user.type(screen.getByLabelText("Cycle Name"), " edited");
+    await user.type(screen.getByLabelText(/^Cycle Name/), " edited");
 
     await user.click(screen.getByRole("button", { name: "toggle" }));
     await user.click(screen.getByRole("button", { name: "toggle" }));
 
-    expect((screen.getByLabelText("Cycle Name") as HTMLInputElement).value).toBe("CY2027-Q1");
+    expect((screen.getByLabelText(/^Cycle Name/) as HTMLInputElement).value).toBe("CY2027-Q1");
   });
 });
 
@@ -388,7 +616,10 @@ describe("CycleWizard, launching and cancelling a saved draft", () => {
     usesGoals: true,
     usesBehavioral: true,
     participantIds: [IGING],
-    behavioralDefaultId: BEH,
+    goalsWeight: "50",
+    behavioralWeight: "50",
+    kpiPositionChoices: {},
+    behavioralPositionChoices: { "Software Engineer": BEH },
     stages: [
       { perspective: "self", deadline: "2027-04-07", evaluatorId: "" },
       { perspective: "manager", deadline: "2027-04-14", evaluatorId: "" },
@@ -409,7 +640,7 @@ describe("CycleWizard, launching and cancelling a saved draft", () => {
 
   const toReview = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole("button", { name: "Review & Launch" }));
 
-  it("offers Launch Cycle and Cancel Cycle on the review step of a saved draft, and not on a new cycle", async () => {
+  it("offers Launch Cycle and Cancel Cycle on the review step of a saved draft", async () => {
     const user = userEvent.setup();
     renderEdit();
     await toReview(user);
@@ -417,16 +648,24 @@ describe("CycleWizard, launching and cancelling a saved draft", () => {
     expect(screen.getByRole("button", { name: "Cancel Cycle" })).toBeTruthy();
   });
 
-  it("offers neither on the review step of a new cycle", async () => {
+  it("puts Cancel Cycle, Save as Draft, and Launch Cycle in that order, with Launch Cycle last", async () => {
     const user = userEvent.setup();
-    renderWizard();
-    await next(user);
-    await next(user);
-    await next(user);
-    await next(user);
+    renderEdit();
+    await toReview(user);
 
-    expect(screen.queryByRole("button", { name: "Launch Cycle" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Cancel Cycle" })).toBeNull();
+    const footer = document.querySelector<HTMLElement>('[data-slot="wizard-footer"]')!;
+    expect(within(footer).getAllByRole("button").map((button) => button.textContent)).toEqual(["Back", "Cancel Cycle", "Save as Draft", "Launch Cycle"]);
+  });
+
+  it("opens on the review step and says why, after a launch that the server refused", () => {
+    render(
+      <CycleWizard options={OPTIONS} onSave={vi.fn(async () => ({ message: "" }))} backHref={BACK} edit={{ draft: SAVED, issues: [], launchRefused: true }} />,
+    );
+
+    expect(screen.getByRole("heading", { level: 2, name: "Review & Launch" })).toBeTruthy();
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("The cycle was not launched");
+    expect(alert.textContent).toContain("The draft is saved. Fix any problem listed below, then launch it from this step.");
   });
 
   it("disables Launch Cycle while the saved draft has problems, and says why", async () => {
@@ -441,7 +680,7 @@ describe("CycleWizard, launching and cancelling a saved draft", () => {
   it("disables Launch Cycle while there are unsaved changes, because a launch uses the saved draft", async () => {
     const user = userEvent.setup();
     renderEdit();
-    await user.type(screen.getByLabelText("Cycle Name"), " v2");
+    await user.type(screen.getByLabelText(/^Cycle Name/), " v2");
     await toReview(user);
 
     expect((screen.getByRole("button", { name: "Launch Cycle" }) as HTMLButtonElement).disabled).toBe(true);

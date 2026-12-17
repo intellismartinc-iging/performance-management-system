@@ -89,7 +89,9 @@ export class ReviewsService {
       const participant = participantById.get(assignment.participantId);
       if (!cycle || !stage) return [];
       const subjectOf = { cycleState: cycle.state, subjectId: participant?.employeeId, team };
-      if (!isAdmin && !isListed(actorId, { ...subjectOf, evaluatorId: assignment.evaluatorId })) return [];
+      // About themselves, an administrator lists what any subject lists: the review opens by the same rule.
+      const administers = isAdmin && subjectOf.subjectId !== actorId;
+      if (!administers && !isListed(actorId, { ...subjectOf, evaluatorId: assignment.evaluatorId })) return [];
       const subject = subjectFields(participant, people.get(participant?.employeeId ?? ''));
       return [
         toRow({

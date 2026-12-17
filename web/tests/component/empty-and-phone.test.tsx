@@ -155,6 +155,45 @@ describe("a table on a phone", () => {
     expect(screen.getByRole("checkbox", { name: "Select all rows" }).closest("th")).not.toHaveClass("max-sm:sr-only");
   });
 
+  it("gives each selection box a touch target of 44 px", () => {
+    render(element);
+
+    for (const box of screen.getAllByRole("checkbox")) expect(box).toHaveClass("after:size-pms-touch");
+  });
+
+  it("names the select-all box on screen, where the other headings are not seen", () => {
+    render(element);
+
+    const words = screen.getByText("Select all");
+    expect(words).toHaveClass("sm:hidden");
+    // The box has its own name: the words are not read twice.
+    expect(words).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("shows a dash in the box of the heading when only some rows are selected, and a check for all", () => {
+    const table = (selected: string[]) => (
+      <DataTable
+        caption="People"
+        rows={["Ana", "Ben"]}
+        columns={columns}
+        getRowId={(row) => row}
+        emptyMessage="None"
+        selection={{ selectedIds: new Set(selected), onChange: vi.fn(), getRowLabel: (row) => row }}
+      />
+    );
+    const all = () => screen.getByRole("checkbox", { name: "Select all rows" });
+    const { rerender } = render(table(["Ana"]));
+
+    expect(all()).toHaveAttribute("aria-checked", "mixed");
+    expect(all().querySelector(".lucide-minus")).not.toBeNull();
+    expect(all().querySelector(".lucide-check")).toBeNull();
+
+    rerender(table(["Ana", "Ben"]));
+
+    expect(all().querySelector(".lucide-check")).not.toBeNull();
+    expect(all().querySelector(".lucide-minus")).toBeNull();
+  });
+
   it("stacks the loading rows the same way", () => {
     const { container } = render(<DataTableSkeleton headings={["Name"]} rows={1} />);
 

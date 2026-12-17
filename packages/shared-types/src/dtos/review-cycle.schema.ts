@@ -14,6 +14,10 @@ import {
   managerDeadlineProblem,
 } from "../rules/cycle-dates.js";
 import { cycleStagesRowSchema, cyclesRowSchema } from "../rows/index.js";
+import {
+  coversStages,
+  stageVisibilityListSchema,
+} from "./result-visibility.schema.js";
 
 export const cycleStageDtoSchema = cycleStagesRowSchema;
 export type CycleStageDto = z.infer<typeof cycleStageDtoSchema>;
@@ -94,8 +98,9 @@ export const createReviewCycleRequestSchema = z
     goalsWeight: weightSchema,
     behavioralWeight: weightSchema,
     /** Who reads the released results, beside HR (Cyc-001). */
-    employeeVisible: z.boolean().default(true),
-    managerVisible: z.boolean().default(true),
+    employeeVisible: z.boolean().optional(),
+    managerVisible: z.boolean().optional(),
+    stageVisibility: stageVisibilityListSchema.optional(),
     /** The reviewer of a later stage reads the submitted answers of an earlier one (D5). */
     earlierAnswersVisible: z.boolean().default(true),
     anonymityThreshold: z
@@ -120,6 +125,15 @@ export const createReviewCycleRequestSchema = z
   .superRefine((cycle, ctx) => {
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: "custom", path: [path], message });
+    if (
+      cycle.stageVisibility &&
+      !coversStages(cycle.stages, cycle.stageVisibility)
+    ) {
+      issue(
+        "stageVisibility",
+        "Set visibility once for each configured stage.",
+      );
+    }
     if (cycle.evaluationEnd < cycle.evaluationStart) {
       issue(
         "evaluationEnd",
@@ -262,6 +276,7 @@ const cycleParticipantDetailSchema = z.object({
 
 /** GET /review-cycles/:id: the cycle with its stages and its participants. */
 export const reviewCycleDetailSchema = cyclesRowSchema.extend({
+  stageVisibility: stageVisibilityListSchema.optional(),
   employeeVisible: z.boolean(),
   managerVisible: z.boolean(),
   earlierAnswersVisible: z.boolean(),
@@ -274,6 +289,8 @@ export type ReviewCycleDetailDto = z.infer<typeof reviewCycleDetailSchema>;
 export const reviewCycleParticipantsSchema = z.array(
   z.object({
     participantId: idSchema,
+    /** The signed-in employee is this reviewee. An HR administrator cannot reopen their own reviews. */
+    isCaller: z.boolean().optional(),
     name: z.string(),
     /** The position that the cycle froze. Null when none was frozen. */
     position: z.string().nullable(),

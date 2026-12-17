@@ -11,6 +11,8 @@ import {
   BODY_CLASS,
   BODY_ROW_CLASS,
   CELL_CLASS,
+  COMPACT_CLASS,
+  type TableDensity,
   HEADER_CLASS,
   HEAD_CLASS,
   HEAD_ROW_CLASS,
@@ -76,6 +78,8 @@ interface DataTableSkeletonProps {
   hasSort?: boolean;
   /** The first column holds a person: an avatar circle and a bar, so each row is as tall as a real one. */
   personColumn?: boolean;
+  /** As the `density` of the real table. */
+  density?: TableDensity;
 }
 
 /** Same table, header height, and cell padding as `DataTable`, for loading routes. */
@@ -87,11 +91,12 @@ export function DataTableSkeleton({
   expandable = false,
   hasSort = false,
   personColumn = false,
+  density,
 }: DataTableSkeletonProps) {
   const columns = headings?.length ?? columnCount;
   return (
     <div aria-hidden="true">
-      <Table className={TABLE_CLASS}>
+      <Table className={density ? `${TABLE_CLASS} ${COMPACT_CLASS}` : TABLE_CLASS}>
         <TableHeader className={selectable || hasSort ? HEADER_CLASS : `${HEADER_CLASS} max-sm:sr-only`}>
           <TableRow className={HEAD_ROW_CLASS}>
             {expandable && <TableHead scope="col" className={`sm:w-10 ${HEAD_CLASS} ${PLAIN_HEAD_CLASS}`} />}

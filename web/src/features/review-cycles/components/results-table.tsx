@@ -3,11 +3,15 @@
 import type { ResultRowDto } from "@pms/shared-types";
 import { DownloadIcon } from "lucide-react";
 import Link from "next/link";
+import type { ComponentProps } from "react";
 
 import { PersonCell } from "@/components/molecules/person-cell";
-import { FilteredTable } from "@/components/organisms/filtered-table";
+import type { DataTable } from "@/components/organisms/data-table";
+import { FilteredTable, type TableFilter } from "@/components/organisms/filtered-table";
 import { Button } from "@/components/ui/button";
 import { TABLE_PRIMARY_LINK_CLASS } from "@/constants/table-name-link";
+import { RatingPill, Score } from "@/features/review-cycles/components/rating-pill";
+import { peopleFilters } from "@/features/review-cycles/services/people-filters";
 import { formatScore } from "@/features/review-cycles/services/result-words";
 import { resultsCsv } from "@/features/review-cycles/services/results-csv";
 
@@ -15,7 +19,7 @@ interface ResultsTableProps {
   caption: string;
   rows: readonly ResultRowDto[];
   emptyMessage: string;
-  /** The second column: the department of one cycle, or the cycle of a list across cycles. */
+  /** "department" lists the results of one cycle; "cycle" lists results across cycles. */
   context: "department" | "cycle";
 }
 
@@ -32,32 +36,83 @@ function download(rows: readonly ResultRowDto[]) {
   URL.revokeObjectURL(url);
 }
 
+type Columns = ComponentProps<typeof DataTable<ResultRowDto>>["columns"];
+const resultHref = (row: ResultRowDto, context: ResultsTableProps["context"]) =>
+  `/reviews/results/${row.participantId}${context === "cycle" ? "" : "?from=cycle"}`;
+
+/** The columns of one cycle (the Results tab): the name opens the result, and the rating has its level. */
+const CYCLE_COLUMNS: Columns = [
+  {
+    id: "employee",
+    heading: "Reviewee",
+    renderCell: (row) => (
+      <Link href={resultHref(row, "department")} className={TABLE_PRIMARY_LINK_CLASS}>
+        {row.employeeName}
+      </Link>
+    ),
+  },
+  { id: "department", heading: "Department", renderCell: (row) => row.department ?? "Not set" },
+  { id: "position", heading: "Position", renderCell: (row) => row.position ?? "No position" },
+  { id: "goals", heading: "KPI Goal Score", renderCell: (row) => <Score score={row.goalsScore} /> },
+  { id: "behavioral", heading: "Behavioral Score", renderCell: (row) => <Score score={row.behavioralScore} /> },
+  { id: "overall", heading: "Overall Rating", renderCell: (row) => <RatingPill score={row.overallScore} /> },
+];
+
+/** The columns of a list across cycles (the Results page). */
+const LIST_COLUMNS: Columns = [
+  {
+    id: "employee",
+    heading: "Employee",
+    renderCell: (row) => <PersonCell name={row.employeeName} subtitle={row.position ?? undefined} />,
+  },
+  { id: "cycle", heading: "Review Cycle", renderCell: (row) => row.cycleName },
+  { id: "goals", heading: "Goals", renderCell: (row) => formatScore(row.goalsScore) },
+  { id: "behavioral", heading: "Behavioral", renderCell: (row) => formatScore(row.behavioralScore) },
+  { id: "overall", heading: "Overall Rating", renderCell: (row) => formatScore(row.overallScore) },
+  {
+    id: "action",
+    heading: "Action",
+    renderCell: (row) => (
+      <Link href={resultHref(row, "cycle")} className={TABLE_PRIMARY_LINK_CLASS}>
+        View Results <span className="sr-only">of {row.employeeName}</span>
+      </Link>
+    ),
+  },
+];
+
+/** The filters of a list across cycles. */
+function listFilters(rows: readonly ResultRowDto[]): TableFilter<ResultRowDto>[] {
+  return [
+    {
+      id: "cycle",
+      label: "Review Cycle",
+      allLabel: "All Review Cycles",
+      options: optionsOf(rows.map((row) => row.cycleName)),
+      matches: (row, value) => row.cycleName === value,
+    },
+    {
+      id: "department",
+      label: "Department",
+      allLabel: "All Departments",
+      options: optionsOf(rows.flatMap((row) => row.department ?? [])),
+      matches: (row, value) => row.department === value,
+    },
+  ];
+}
+
 /** Finalized results with search, filters, pages, and an export, each with a way to its evidence. */
 export function ResultsTable({ caption, rows, emptyMessage, context }: ResultsTableProps) {
   const isCycle = context === "cycle";
-  const department = {
-    id: "department",
-    label: "Department",
-    allLabel: "All Departments",
-    options: optionsOf(rows.flatMap((row) => row.department ?? [])),
-    matches: (row: ResultRowDto, value: string) => row.department === value,
-  };
-  const cycle = {
-    id: "cycle",
-    label: "Review Cycle",
-    allLabel: "All Review Cycles",
-    options: optionsOf(rows.map((row) => row.cycleName)),
-    matches: (row: ResultRowDto, value: string) => row.cycleName === value,
-  };
 
   return (
     <FilteredTable
       caption={caption}
       listKey={isCycle ? caption : `${caption}:${rows[0]?.cycleId ?? ""}`}
+      density={isCycle ? undefined : "compact"}
       rows={rows}
       getRowId={(row) => row.participantId}
       searchText={(row) => row.employeeName}
-      filters={isCycle ? [cycle, department] : [department]}
+      filters={isCycle ? listFilters(rows) : peopleFilters(rows, (row) => row)}
       emptyMessage={emptyMessage}
       noMatchMessage="No result matches your search."
       actions={(matching) => (
@@ -66,34 +121,7 @@ export function ResultsTable({ caption, rows, emptyMessage, context }: ResultsTa
           Export Results
         </Button>
       )}
-      columns={[
-        {
-          id: "employee",
-          heading: "Employee",
-          renderCell: (row) => <PersonCell name={row.employeeName} subtitle={row.position ?? undefined} />,
-        },
-        {
-          id: context,
-          heading: isCycle ? "Review Cycle" : "Department",
-          renderCell: (row) => (isCycle ? row.cycleName : (row.department ?? "Not set")),
-        },
-        { id: "goals", heading: "Goals", renderCell: (row) => formatScore(row.goalsScore) },
-        { id: "behavioral", heading: "Behavioral", renderCell: (row) => formatScore(row.behavioralScore) },
-        { id: "overall", heading: "Overall Rating", renderCell: (row) => formatScore(row.overallScore) },
-        {
-          id: "action",
-          heading: "Action",
-          renderCell: (row) => (
-            <Link
-              href={`/reviews/results/${row.participantId}${isCycle ? "" : "?from=cycle"}`}
-              className={TABLE_PRIMARY_LINK_CLASS}
-            >
-              View Results{" "}
-              <span className="sr-only">of {row.employeeName}</span>
-            </Link>
-          ),
-        },
-      ]}
+      columns={isCycle ? LIST_COLUMNS : CYCLE_COLUMNS}
     />
   );
 }

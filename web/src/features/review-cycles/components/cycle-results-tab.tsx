@@ -7,6 +7,8 @@ import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ResultsTable } from "@/features/review-cycles/components/results-table";
+import { VisibilityMatrix } from "@/features/review-cycles/components/visibility-matrix";
+import { visibilityRows } from "@/features/review-cycles/services/cycle-draft";
 import { RESULT_READERS } from "@/features/review-cycles/services/result-reader-choices";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
 
@@ -40,11 +42,12 @@ export function CycleResultsTab({ cycle, results, isPending, onFinalize, onRelea
   const [readers, setReaders] = useState({ employeeVisible: cycle.employeeVisible, managerVisible: cycle.managerVisible });
   const [asked, setAsked] = useState<keyof typeof CONFIRMATIONS | null>(null);
   const { state, finalizedAt, releasedAt } = cycle;
+  const hasMatrix = Boolean(cycle.stageVisibility?.length);
 
   function confirm() {
     setAsked(null);
     if (asked === "finalize") onFinalize();
-    else onRelease(readers);
+    else onRelease(hasMatrix ? {} : readers);
   }
 
   const action = (kind: keyof typeof CONFIRMATIONS) => (
@@ -67,7 +70,7 @@ export function CycleResultsTab({ cycle, results, isPending, onFinalize, onRelea
             </p>
             {!releasedAt && action("release")}
           </div>
-          {!releasedAt && (
+          {!releasedAt && !hasMatrix && (
             <fieldset className="grid gap-1 text-pms-body">
               <legend className="text-pms-label font-semibold">Who reads the results after release</legend>
               {RESULT_READERS.map(({ field, label }) => (
@@ -94,7 +97,16 @@ export function CycleResultsTab({ cycle, results, isPending, onFinalize, onRelea
           {state === "active" && action("finalize")}
         </div>
       )}
-      {asked && <ConfirmationDialog open {...CONFIRMATIONS[asked]} onClose={() => setAsked(null)} onConfirm={confirm} />}
+      {asked && (
+        <ConfirmationDialog open {...CONFIRMATIONS[asked]} onClose={() => setAsked(null)} onConfirm={confirm}>
+          {asked === "release" && hasMatrix && (
+            <VisibilityMatrix rows={visibilityRows({
+              stages: cycle.stages.toSorted((a, b) => a.sortOrder - b.sortOrder),
+              stageVisibility: cycle.stageVisibility, employeeVisible: false, managerVisible: false,
+            })} />
+          )}
+        </ConfirmationDialog>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { PipPlan } from '../../pip/entities/pip-plan.entity.js';
 import { Assignment } from '../../review-cycles/entities/assignment.entity.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
 import { CycleStage } from '../../review-cycles/entities/cycle-stage.entity.js';
+import { CycleStageVisibility } from '../../review-cycles/entities/cycle-stage-visibility.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
 import { BOSS, EVE, Q3, at, evidence, guid, participant, reportOf, rowsOf, snapshot, world } from '../testing/report-world-spec.js';
@@ -70,6 +71,16 @@ describe('KPI Goal Achievement', () => {
 });
 
 describe('Behavioral Assessment', () => {
+  it('leaves a partially visible result out of snapshot-based Reports', async () => {
+    const tables = withEvidence();
+    tables.set(CycleStageVisibility, { key: 'perspective', rows: [
+      { cycleId: Q3, perspective: 'manager', employeeVisible: true, managerVisible: true },
+      { cycleId: Q3, perspective: 'peer', employeeVisible: true, managerVisible: false },
+    ] });
+    expect(rowsOf(await reportOf('boss', 'behavioral-assessment', {}, tables))).toEqual([]);
+    expect(rowsOf(await reportOf('hr', 'behavioral-assessment', {}, tables))).toHaveLength(2);
+  });
+
   it('writes one row per competency and stage, and withholds a thin anonymous group', async () => {
     const report = await reportOf('boss', 'behavioral-assessment', {}, withEvidence());
 

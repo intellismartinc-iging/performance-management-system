@@ -71,9 +71,9 @@ describe("the results tab of a cycle", () => {
   it("lists the finalized results, rounded to two decimals, with a way to each one", () => {
     renderTab(FINALIZED, [row(), row({ participantId: guid(152), employeeName: "Ben Cruz", goalsScore: null, overallScore: null })]);
 
-    expect(cellsOf("Results of the cycle", /Ana Reyes/).slice(1, 5)).toEqual(["IT", "4.51 / 5", "4.00 / 5", "4.30 / 5"]);
-    expect(cellsOf("Results of the cycle", /Ben Cruz/).slice(2, 5)).toEqual(["Not rated", "4.00 / 5", "Not rated"]);
-    expect(screen.getByRole("link", { name: "View Results of Ana Reyes" })).toHaveAttribute("href", `/reviews/results/${guid(151)}?from=cycle`);
+    expect(cellsOf("Results of the cycle", /Ana Reyes/).slice(1, 6)).toEqual(["IT", "Engineer", "4.51 / 5", "4.00 / 5", "4.30 / 5, Above Target"]);
+    expect(cellsOf("Results of the cycle", /Ben Cruz/).slice(3, 6)).toEqual(["Not rated", "4.00 / 5", "Not rated"]);
+    expect(screen.getByRole("link", { name: "Ana Reyes" })).toHaveAttribute("href", `/reviews/results/${guid(151)}?from=cycle`);
   });
 
   it("releases only after a confirmation, once finalized", async () => {
@@ -156,6 +156,17 @@ describe("ResultContent", () => {
     render(<>{await ResultContent({ params: Promise.resolve({ "participant-id": guid(151) }), searchParams: Promise.resolve(search) })}</>);
 
   beforeEach(() => getResult.mockResolvedValue({ kind: "ok", data: detail() }));
+
+  it("explains partial access and shows permitted assessments without whole-result scores", async () => {
+    getResult.mockResolvedValue({ kind: "ok", data: detail({
+      isPartial: true, goals: null, goalsScore: null, behavioralScore: null, overallScore: null,
+    }) });
+    await read();
+    expect(screen.getByText(/whole-result scores are unavailable/i)).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Assessment summary" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Performance Overview" })).toBeNull();
+    expect(screen.queryByText("Goals Performance does not apply to this cycle.")).toBeNull();
+  });
 
   it("puts the way back first, above the heading, as Review Details does", async () => {
     await read();

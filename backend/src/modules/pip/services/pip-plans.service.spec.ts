@@ -9,6 +9,8 @@ import { EmployeeDomain } from '../../employees/entities/employee-domain.entity.
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
 import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../../review-cycles/entities/cycle-stage-visibility.entity.js';
+import { CycleStage } from '../../review-cycles/entities/cycle-stage.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../../review-cycles/entities/manager-assignment.entity.js';
@@ -129,6 +131,8 @@ describe('PipPlansService', () => {
         ]),
       ],
       [CycleResultVisibility, table('cycleId', [])],
+      [CycleStageVisibility, table('perspective', [])],
+      [CycleStage, table('stageId', [])],
       [
         CycleParticipant,
         table('participantId', [
@@ -261,6 +265,23 @@ describe('PipPlansService', () => {
       await tables.get(CycleResultVisibility)!.save({ cycleId: CYCLE, managerVisible: false });
       expect(await service.get('manager', P_TEAM)).not.toHaveProperty('evaluationSummaries');
       expect(await service.get('hr', P_TEAM)).toHaveProperty('evaluationSummaries');
+    });
+
+    it('withholds the PIP KPI summary for partial access and restores it for full access', async () => {
+      await addEvaluation();
+      tables.set(CycleStage, table('perspective', [
+        { cycleId: CYCLE, perspective: 'self' }, { cycleId: CYCLE, perspective: 'manager' },
+      ]));
+      const choices = table('perspective', [
+        { cycleId: CYCLE, perspective: 'self', employeeVisible: true, managerVisible: true },
+        { cycleId: CYCLE, perspective: 'manager', employeeVisible: true, managerVisible: false },
+      ]);
+      tables.set(CycleStageVisibility, choices);
+      expect(await service.get('manager', P_TEAM)).not.toHaveProperty('evaluationSummaries');
+      expect(await service.get('hr', P_TEAM)).toHaveProperty('evaluationSummaries');
+      choices.rows[1].managerVisible = true;
+      expect(await service.get('manager', P_TEAM)).toHaveProperty('evaluationSummaries');
+      expect(await service.get('employee', P_TEAM)).not.toHaveProperty('evaluationSummaries');
     });
 
     it('ignores a source from another company or without a matching released snapshot', async () => {

@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CycleDetailsForm } from "@/features/review-cycles/components/cycle-details-form";
@@ -9,65 +9,79 @@ const VALUES = {
   evaluationStart: "2027-01-01",
   evaluationEnd: "2027-03-31",
   assessmentStart: "2027-04-01",
-  verificationDeadline: "2027-04-30",
-  accomplishmentDeadline: "2027-04-15",
   description: "Yearly review",
-  usesGoals: true,
-  usesBehavioral: true,
-  employeeVisible: true,
-  managerVisible: true,
-  earlierAnswersVisible: true,
 };
 
-describe("CycleDetailsForm", () => {
-  it("shows the values, with labelled fields for the name, the period, the assessment start, and the verification deadline", () => {
-    render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} />);
+const section = (name: string) => within(screen.getByRole("group", { name }));
+const input = (label: RegExp) => screen.getByLabelText(label) as HTMLInputElement;
 
-    expect((screen.getByLabelText("Cycle Name") as HTMLInputElement).value).toBe("CY2027-Q1");
-    expect((screen.getByLabelText("Evaluation Period Start") as HTMLInputElement).value).toBe("2027-01-01");
-    expect((screen.getByLabelText("Evaluation Period End") as HTMLInputElement).value).toBe("2027-03-31");
-    expect((screen.getByLabelText("Assessment Start Date") as HTMLInputElement).value).toBe("2027-04-01");
-    expect((screen.getByLabelText("Manager Verification Deadline") as HTMLInputElement).value).toBe("2027-04-30");
+describe("CycleDetailsForm", () => {
+  it("has three cards, in order, each with its line", () => {
+    const { container } = render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} />);
+
+    expect(Array.from(container.querySelectorAll("legend"), (legend) => legend.textContent)).toEqual([
+      "Basic Information",
+      "Evaluation Period",
+      "Assessment Schedule",
+    ]);
+    expect(screen.getByText("The period of employee performance being evaluated.")).toBeTruthy();
+    expect(
+      screen.getByText("The first stage opens on this date. The final deadline comes from the last stage in Step 4. Dates are in Asia/Manila time."),
+    ).toBeTruthy();
   });
 
-  it("takes a description and an accomplishment deadline, both optional", async () => {
+  it("shows the values of the draft in their cards", () => {
+    render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} />);
+
+    expect((section("Basic Information").getByLabelText(/^Cycle Name/) as HTMLInputElement).value).toBe("CY2027-Q1");
+    expect((section("Evaluation Period").getByLabelText(/^Evaluation Start Date/) as HTMLInputElement).value).toBe("2027-01-01");
+    expect((section("Evaluation Period").getByLabelText(/^Evaluation End Date/) as HTMLInputElement).value).toBe("2027-03-31");
+    expect((section("Assessment Schedule").getByLabelText(/^Assessment Start Date/) as HTMLInputElement).value).toBe("2027-04-01");
+  });
+
+  it("marks every field but the description as required, for the eye and for a screen reader", () => {
+    const { container } = render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} />);
+
+    const marked = Array.from(container.querySelectorAll("label"))
+      .map((label) => label.textContent)
+      .filter((text) => text?.endsWith("*"));
+    expect(marked).toEqual(["Cycle Name*", "Review Type*", "Evaluation Start Date*", "Evaluation End Date*", "Assessment Start Date*"]);
+    for (const label of [/^Cycle Name/, /^Evaluation Start Date/, /^Evaluation End Date/, /^Assessment Start Date/]) {
+      expect(input(label).getAttribute("aria-required")).toBe("true");
+    }
+    expect(input(/^Description/).getAttribute("aria-required")).toBeNull();
+  });
+
+  it("says what to type where a field is empty", () => {
+    render(<CycleDetailsForm values={{ ...VALUES, name: "", description: "" }} onChange={vi.fn()} />);
+
+    expect(input(/^Cycle Name/).placeholder).toBe("Enter cycle name");
+    expect(input(/^Description/).placeholder).toBe("Enter description");
+  });
+
+  it("holds no field of a later step", () => {
+    render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} />);
+
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByLabelText(/Deadline/)).toBeNull();
+  });
+
+  it("takes an optional description", async () => {
     const onChange = vi.fn();
     render(<CycleDetailsForm values={{ ...VALUES, description: "" }} onChange={onChange} />);
     const description = screen.getByLabelText("Description (optional)") as HTMLTextAreaElement;
 
-    expect((screen.getByLabelText("Employee Accomplishment Deadline (optional)") as HTMLInputElement).value).toBe("2027-04-15");
     expect(description.maxLength).toBe(2000);
     await userEvent.setup().type(description, "Q");
 
     expect(onChange).toHaveBeenCalledWith({ description: "Q" });
   });
 
-  it("lets HR choose the components, and says the weight of each", async () => {
-    const onChange = vi.fn();
-    render(<CycleDetailsForm values={VALUES} onChange={onChange} />);
-
-    expect(screen.getByRole("checkbox", { name: "Goals Performance" })).toBeChecked();
-    expect(screen.getByText("Goals Performance 50% and Behavioral Performance 50%.")).toBeTruthy();
-    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Behavioral Performance" }));
-
-    expect(onChange).toHaveBeenCalledWith({ usesBehavioral: false });
-  });
-
-  it.each([
-    [{ usesBehavioral: false }, "Goals Performance 100%."],
-    [{ usesGoals: false }, "Behavioral Performance 100%."],
-    [{ usesGoals: false, usesBehavioral: false }, "Choose at least one component."],
-  ])("says what %o means", (change, words) => {
-    render(<CycleDetailsForm values={{ ...VALUES, ...change }} onChange={vi.fn()} />);
-
-    expect(screen.getByText(words)).toBeTruthy();
-  });
-
   it("reports the field that changed, with the new value", async () => {
     const onChange = vi.fn();
     render(<CycleDetailsForm values={{ ...VALUES, name: "" }} onChange={onChange} />);
 
-    await userEvent.setup().type(screen.getByLabelText("Cycle Name"), "Q");
+    await userEvent.setup().type(input(/^Cycle Name/), "Q");
 
     expect(onChange).toHaveBeenCalledWith({ name: "Q" });
   });
@@ -98,8 +112,7 @@ describe("CycleDetailsForm", () => {
   it("shows the message of a field under it, and marks the field invalid", () => {
     render(<CycleDetailsForm values={VALUES} onChange={vi.fn()} errors={{ evaluationEnd: "The period end cannot be before the period start." }} />);
 
-    const field = screen.getByLabelText("Evaluation Period End");
-    expect(field.getAttribute("aria-invalid")).toBe("true");
+    expect(input(/^Evaluation End Date/).getAttribute("aria-invalid")).toBe("true");
     expect(screen.getByText("The period end cannot be before the period start.")).toBeTruthy();
   });
 });

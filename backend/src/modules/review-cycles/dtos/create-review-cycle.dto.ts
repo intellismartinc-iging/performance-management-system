@@ -19,6 +19,7 @@ import {
   MaxLength,
   Min,
   ValidateNested,
+  ValidateIf,
 } from 'class-validator';
 import {
   EVALUATOR_TYPES,
@@ -29,6 +30,7 @@ import {
   REVIEW_TYPES,
   type EvaluatorType,
   type ReviewType,
+  type StageVisibility,
 } from '@pms/shared-types';
 import { STORABLE_TEXT, STORABLE_TEXT_MESSAGE } from './storable-text.js';
 
@@ -98,7 +100,21 @@ export class ParticipantDto {
   peerIds?: string[];
 }
 
-/** The company and the actor are not in the body: they come from the signed-in account. */
+class StageVisibilityDto implements StageVisibility {
+  @ApiProperty({ enum: EVALUATOR_TYPES })
+  @IsIn([...EVALUATOR_TYPES])
+  perspective: EvaluatorType;
+
+  @ApiProperty()
+  @IsBoolean()
+  employeeVisible: boolean;
+
+  @ApiProperty()
+  @IsBoolean()
+  managerVisible: boolean;
+}
+
+/** The company and the actor come from the signed-in account. */
 export class CreateReviewCycleDto {
   @ApiProperty({ maxLength: 120, example: 'CY2027-Q1' })
   @Transform(trim)
@@ -130,6 +146,15 @@ export class CreateReviewCycleDto {
   @IsOptional()
   @IsBoolean()
   managerVisible?: boolean;
+
+  @ApiPropertyOptional({ type: [StageVisibilityDto], maxItems: EVALUATOR_TYPES.length })
+  @ValidateIf((_dto, value: unknown) => value !== undefined)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(EVALUATOR_TYPES.length)
+  @ValidateNested({ each: true })
+  @Type(() => StageVisibilityDto)
+  stageVisibility?: StageVisibilityDto[];
 
   @ApiPropertyOptional({ description: 'The reviewer of a later stage reads the submitted answers of an earlier one.' })
   @IsOptional()

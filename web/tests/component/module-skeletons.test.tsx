@@ -38,7 +38,6 @@ const realHeadings = (node: ReactNode) => {
   return found;
 };
 const filterWords = (root: HTMLElement) => Array.from(root.querySelectorAll('[data-slot="skeleton-filter"]')).map((box) => box.textContent);
-const labelsOf = (root: HTMLElement) => Array.from(root.querySelectorAll("label")).map((label) => label.textContent?.replace(/[*]$/, "").trim());
 const termsOf = (root: HTMLElement) => Array.from(root.querySelectorAll("dt")).map((term) => term.textContent);
 const descriptionsOf = (root: HTMLElement) => Array.from(root.querySelectorAll("[data-slot=field-description]")).map((p) => p.textContent);
 const tabWords = (root: HTMLElement) => Array.from(root.querySelectorAll('[data-slot="skeleton-tab"]')).map((tab) => tab.textContent);
@@ -88,21 +87,22 @@ describe("the Goals skeletons", () => {
 });
 
 describe("the Review Cycles skeletons", () => {
-  it("show the register: the tabs, three filters, the seven headings of the real table, and a pager", () => {
+  it("show the register: three filters, the seven headings of the real table with their sort, and a pager, with no tabs", () => {
     const real = realHeadings(<ReviewCyclesTable rows={[]} />);
 
     const { container } = render(<CycleRegisterSkeleton />);
 
     expect(headings(container)).toEqual(real);
-    expect(tabWords(container)).toEqual(["All Cycles", "Draft", "Active", "Completed"]);
-    expect(filterWords(container)).toEqual(["All Statuses", "All types", "All periods"]);
+    expect(container.querySelector('[data-slot="skeleton-tabs"], [role="tablist"]')).toBeNull();
+    expect(tabWords(container)).toEqual([]);
+    expect(filterWords(container)).toEqual(["All Review Types", "All Dates", "All Cycle Status"]);
     expect(container.querySelector('[data-slot="skeleton-pager"]')).not.toBeNull();
   });
 
   it("show the wizard with its real title, its five steps, and the actions", () => {
     const created = render(<CycleWizardSkeleton />);
     expect(screen.getByRole("heading", { level: 1, name: "Create Review Cycle" })).toBeTruthy();
-    for (const step of ["Cycle Details", "Select Participants", "Evaluation Setup", "Assessment Workflow", "Review & Launch"]) expect(screen.getAllByText(step).length).toBeGreaterThan(0);
+    for (const step of ["Cycle Details", "Select Reviewees", "Evaluation Setup", "Assessment Workflow", "Review & Launch"]) expect(screen.getAllByText(step).length).toBeGreaterThan(0);
     expect(screen.getByText("Back to Cycles")).toBeTruthy();
     expect(created.container.querySelector('[data-slot="skeleton-action"]')).not.toBeNull();
     created.unmount();
@@ -111,19 +111,35 @@ describe("the Review Cycles skeletons", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Edit Review Cycle" })).toBeTruthy();
   });
 
+  it("show the wizard in the three boxes of the page: the header, the step with its card, and the footer", () => {
+    const { container } = render(<CycleWizardSkeleton />);
+
+    const header = container.querySelector<HTMLElement>('[data-slot="record-header"]')!;
+    expect(within(header).getByText("Back to Cycles")).toBeTruthy();
+    expect(within(header).getByText("Assessment Workflow")).toBeTruthy();
+    const card = container.querySelector<HTMLElement>('[data-slot="step-card"]')!;
+    expect(header.contains(card)).toBe(false);
+    expect(within(card).getByText("Step 1 of 5")).toBeTruthy();
+    expect(within(card).getByRole("heading", { level: 2, name: "Cycle Details" })).toBeTruthy();
+    const footer = container.querySelector<HTMLElement>('[data-slot="wizard-footer"]')!;
+    expect(footer.querySelectorAll('[data-slot="skeleton-action"]')).toHaveLength(2);
+  });
+
   it("show the first step of the wizard with the real sections, labels, and descriptions of its form", () => {
-    const values = { name: "", reviewType: "standard", evaluationStart: "", evaluationEnd: "", assessmentStart: "", verificationDeadline: "", accomplishmentDeadline: "", description: "", usesGoals: true, usesBehavioral: true, employeeVisible: false, managerVisible: false, earlierAnswersVisible: false } as const;
+    const values = { name: "", reviewType: "standard", evaluationStart: "", evaluationEnd: "", assessmentStart: "", description: "" } as const;
+    // The text of a label as it stands, so that a required mark must be on both or on neither.
+    const marksOf = (root: HTMLElement) => Array.from(root.querySelectorAll("label"), (label) => label.textContent);
     const real = render(<CycleDetailsForm values={values} onChange={vi.fn()} />);
-    const realLabels = labelsOf(real.container);
+    const realLabels = marksOf(real.container);
     const realDescriptions = descriptionsOf(real.container);
     const realLegends = Array.from(real.container.querySelectorAll("legend")).map((legend) => legend.textContent);
     real.unmount();
 
     const { container } = render(<CycleWizardSkeleton />);
 
-    expect(labelsOf(container)).toEqual(realLabels);
+    expect(marksOf(container)).toEqual(realLabels);
     expect(descriptionsOf(container)).toEqual(realDescriptions);
-    expect(Array.from(container.querySelectorAll("[data-slot=skeleton-legend]")).map((legend) => legend.textContent)).toEqual(realLegends);
+    expect(Array.from(container.querySelectorAll("legend")).map((legend) => legend.textContent)).toEqual(realLegends);
   });
 
   it("hold nothing that can be clicked inside the busy region of the wizard", () => {
@@ -134,13 +150,14 @@ describe("the Review Cycles skeletons", () => {
 
   it("show the details of a cycle: the five tabs and the labels of its overview", () => {
     const cycle = { stages: [], releasedAt: null, anonymityThreshold: null, cancelledReason: null, goalsWeight: 0.5, behavioralWeight: 0.5, assessmentStart: "2026-12-01", accomplishmentDeadline: null, verificationDeadline: null, state: "active" } as never;
-    const real = render(<CycleOverview cycle={cycle} />);
-    const realTerms = termsOf(real.container);
+    const real = render(<CycleOverview cycle={cycle} participants={[]} />);
+    // The count cards hold terms too: the skeleton stands for the information card.
+    const realTerms = termsOf(within(real.container).getByRole("region", { name: "Cycle Information" }));
     real.unmount();
 
     const { container } = render(<CycleDetailsSkeleton />);
 
-    expect(tabWords(container)).toEqual(["Overview", "Participants", "Progress", "Results", "History"]);
+    expect(tabWords(container)).toEqual(["Overview", "Reviewees", "Progress", "Results", "History"]);
     expect(termsOf(container)).toEqual(realTerms);
   });
 

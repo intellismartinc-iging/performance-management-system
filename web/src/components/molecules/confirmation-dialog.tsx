@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { XIcon } from "lucide-react";
 
 import {
@@ -27,6 +27,7 @@ interface ConfirmationDialogProps {
   title: string;
   description: string;
   confirmLabel: string;
+  children?: ReactNode;
   /** The words of the button that changes nothing. */
   cancelLabel?: string;
   /** True when confirming throws work away: the button is red. */
@@ -41,6 +42,7 @@ export function ConfirmationDialog({
   title,
   description,
   confirmLabel,
+  children,
   cancelLabel = "Cancel",
   isDestructive = false,
   finalFocus,
@@ -54,7 +56,10 @@ export function ConfirmationDialog({
         if (!next) onClose();
       }}
     >
-      <AlertDialogContent finalFocus={finalFocus} className={`${DIALOG_BOX_CLASS} data-[size=default]:sm:max-w-md`}>
+      <AlertDialogContent
+        finalFocus={finalFocus}
+        className={`${DIALOG_BOX_CLASS} data-[size=default]:sm:max-w-md ${children ? "max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto]" : ""}`}
+      >
         <div data-slot="dialog-head" className={DIALOG_HEAD_CLASS}>
           <AlertDialogTitle className={DIALOG_TITLE_CLASS}>{title}</AlertDialogTitle>
           <AlertDialogCancel variant="ghost" size="icon" aria-label="Close" className={DIALOG_CLOSE_CLASS}>
@@ -62,6 +67,7 @@ export function ConfirmationDialog({
           </AlertDialogCancel>
         </div>
         <AlertDialogDescription className={DIALOG_WORDS_CLASS}>{description}</AlertDialogDescription>
+        {children && <div className="min-h-0 overflow-y-auto px-5 pb-5">{children}</div>}
         <AlertDialogFooter className={DIALOG_FOOTER_CLASS}>
           <AlertDialogCancel className="min-h-pms-touch">
             {cancelLabel}

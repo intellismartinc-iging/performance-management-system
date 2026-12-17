@@ -16,6 +16,8 @@ export interface FilterConfig {
   options: readonly { value: string; label: string }[];
   /** Label of the "no filter" option. Defaults to "All". */
   allLabel?: string;
+  /** What stands before the chosen item, a calendar for a choice of dates. */
+  icon?: ReactNode;
   onChange: (value: string) => void;
 }
 
@@ -67,6 +69,7 @@ export function FilterBar({
               }}
             >
               <SelectTrigger id={controlId} className="min-h-pms-touch w-full min-w-0 rounded-pms-control bg-card">
+                {filter.icon}
                 {/* The chosen item alone (user, 2026-12-04): the filter name is for assistive technology. */}
                 <SelectValue>{chosen?.label ?? allLabel}</SelectValue>
               </SelectTrigger>

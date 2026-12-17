@@ -11,7 +11,7 @@ test("a release may name who reads, and an omitted choice stays what the cycle h
 test("a cycle says who reads its results, in the request and in the detail (Cyc-001)", () => {
   for (const key of ["employeeVisible", "managerVisible"]) {
     const request = shared.createReviewCycleRequestSchema.shape[key];
-    assert.equal(request.parse(undefined), true, key);
+    assert.equal(request.parse(undefined), undefined, key);
     assert.equal(request.parse(false), false, key);
     assert.equal(shared.reviewCycleDetailSchema.shape[key].safeParse(undefined).success, false, key);
   }

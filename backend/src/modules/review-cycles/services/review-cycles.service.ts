@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
-import { accomplishmentDeadlineProblem, type ReviewCycleListRowDto, type ReviewCycleParticipantDto } from '@pms/shared-types';
+import { accomplishmentDeadlineProblem, coversStages, type ReviewCycleListRowDto, type ReviewCycleParticipantDto, type StageVisibility } from '@pms/shared-types';
 import { AuditEvent } from '../../../common/entities/audit-event.entity.js';
 import { CompanyResolver } from '../../kpi-goals/services/company-resolver.service.js';
 import { BehavioralTemplateVersion } from '../../behavioral-assessment/entities/behavioral-template-version.entity.js';
@@ -35,6 +35,7 @@ import { Assignment } from '../entities/assignment.entity.js';
 import { CycleParticipant } from '../entities/cycle-participant.entity.js';
 import { CyclePeerEvaluator } from '../entities/cycle-peer-evaluator.entity.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { readersOf, type Readers } from './result-readers.js';
 import { CycleStage } from '../entities/cycle-stage.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
@@ -84,6 +85,7 @@ export class ReviewCyclesService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(CyclePeerEvaluator) private readonly peers: Repository<CyclePeerEvaluator>,
     @InjectRepository(CycleResultVisibility) private readonly visibility: Repository<CycleResultVisibility>,
+    @InjectRepository(CycleStageVisibility) private readonly stageVisibility: Repository<CycleStageVisibility>,
     private readonly companies: CompanyResolver,
     private readonly dataSource: DataSource,
   ) {}
@@ -152,13 +154,13 @@ export class ReviewCyclesService {
       await saveParticipants(stores, cycleId, resolved, dto);
       // A new cycle lets later reviewers read earlier answers, unless HR turns it off (D5).
       const readers = readersOf({ ...dto, earlierAnswersVisible: dto.earlierAnswersVisible ?? true }, null);
-      await stores.visibility.save({ cycleId, ...readers });
+      const visibility = await saveVisibility(stores, cycleId, readers, dto.stageVisibility);
       await recordAudit(stores, {
         cycleId,
         action: 'created',
         actorId,
         beforeJson: null,
-        afterJson: { name, state: 'draft', ...readers, ...describeContent(stages, resolved) },
+        afterJson: { name, state: 'draft', ...visibility, ...describeContent(stages, resolved) },
       });
     });
 
@@ -182,13 +184,18 @@ export class ReviewCyclesService {
         throw new ConflictException('Only a draft cycle can be updated.');
       }
       // Read under the lock, before the delete: the audit row names what the change replaces.
-      const [oldStages, oldPeople] = await Promise.all([
+      const [oldStages, oldPeople, oldMatrix, storedReaders] = await Promise.all([
         stores.stages.find({ where: { cycleId }, order: { sortOrder: 'ASC' } }),
         stores.participants.find({ where: { cycleId } }),
+        stores.stageVisibility.find({ where: { cycleId } }),
+        stores.visibility.findOne({ where: { cycleId } }),
       ]);
-      const oldReaders = readersOf({}, await stores.visibility.findOne({ where: { cycleId } }));
+      const oldReaders = readersOf({}, storedReaders);
       const readers = readersOf(dto, oldReaders);
-      const before = { ...describeCycle(cycle), ...oldReaders, ...describeContent(oldStages, oldPeople) };
+      const before = {
+        ...describeCycle(cycle), ...oldReaders, ...describeContent(oldStages, oldPeople),
+        ...(oldMatrix.length > 0 && { stageVisibility: oldMatrix.map(visibilityOf) }),
+      };
 
       Object.assign(cycle, {
         name: dto.name.trim(),
@@ -208,13 +215,15 @@ export class ReviewCyclesService {
       await stores.stages.save(stages);
       await stores.participants.delete({ cycleId });
       await saveParticipants(stores, cycleId, resolved, dto);
-      await stores.visibility.save({ cycleId, ...readers });
+      const stageVisibility = dto.stageVisibility ?? retainedVisibility(stages, oldMatrix);
+      if (oldMatrix.length > 0) await stores.stageVisibility.delete({ cycleId });
+      const visibility = await saveVisibility(stores, cycleId, readers, stageVisibility);
       await recordAudit(stores, {
         cycleId,
         action: 'updated',
         actorId,
         beforeJson: before,
-        afterJson: { ...describeCycle(cycle), ...readers, ...describeContent(stages, resolved) },
+        afterJson: { ...describeCycle(cycle), ...visibility, ...describeContent(stages, resolved) },
       });
     });
 
@@ -404,7 +413,7 @@ export class ReviewCyclesService {
   /** A cycle of another company answers 404, the same as a cycle that does not exist. */
   /** Who takes part in a cycle of the caller company, and where each assignment stands: one query for each table. */
   async getParticipants(userId: string, cycleId: string): Promise<ReviewCycleParticipantDto[]> {
-    const company = await this.companies.resolveCompany(userId);
+    const { company, actorId } = await this.companies.resolveAccount(userId);
     const cycle = await this.cycles.findOne({ where: { cycleId, company } });
     if (!cycle) throw new NotFoundException('Review cycle not found');
 
@@ -424,6 +433,7 @@ export class ReviewCyclesService {
         const subject = subjectFields(participant, people.get(participant.employeeId));
         return {
           participantId: participant.participantId,
+          isCaller: participant.employeeId === actorId,
           name: subject.subjectName,
           position: subject.subjectPosition,
           department: subject.subjectDepartment,
@@ -438,10 +448,11 @@ export class ReviewCyclesService {
     const cycle = await this.cycles.findOne({ where: { cycleId, company } });
     if (!cycle) throw new NotFoundException('Review cycle not found');
 
-    const [stages, participants, readers] = await Promise.all([
+    const [stages, participants, readers, matrix] = await Promise.all([
       this.stages.find({ where: { cycleId }, order: { sortOrder: 'ASC' } }),
       this.participants.find({ where: { cycleId } }),
       this.visibility.findOne({ where: { cycleId } }),
+      this.stageVisibility.find({ where: { cycleId } }),
     ]);
     const [kpiTemplateIds, behavioralTemplateIds] = await Promise.all([
       templateIdsOf(this.kpiVersions, participants.map((person) => person.kpiVersionId)),
@@ -454,6 +465,7 @@ export class ReviewCyclesService {
     return {
       ...cycle,
       ...readersOf({}, readers),
+      ...(matrix.length > 0 && { stageVisibility: matrix.map(visibilityOf) }),
       stages,
       participants: participants.map((person) => ({
         ...person,
@@ -550,6 +562,7 @@ function storesOf(manager: EntityManager): Stores {
     assignments: manager.getRepository(Assignment),
     peers: manager.getRepository(CyclePeerEvaluator),
     visibility: manager.getRepository(CycleResultVisibility),
+    stageVisibility: manager.getRepository(CycleStageVisibility),
     audit: manager.getRepository(AuditEvent),
   };
 }
@@ -558,6 +571,7 @@ function storesOf(manager: EntityManager): Stores {
 interface Stores {
   peers: Repository<CyclePeerEvaluator>;
   visibility: Repository<CycleResultVisibility>;
+  stageVisibility: Repository<CycleStageVisibility>;
   assignments: Repository<Assignment>;
   cycles: Repository<Cycle>;
   participants: Repository<CycleParticipant>;
@@ -579,6 +593,13 @@ function optionalDetails(dto: CreateReviewCycleDto): Pick<Cycle, 'description' |
 }
 
 function assertValidCycle(dto: CreateReviewCycleDto): void {
+  if (dto.stageVisibility && !coversStages(dto.stages, dto.stageVisibility)) {
+    const message = 'Set visibility once for each configured stage.';
+    throw new BadRequestException({
+      message,
+      details: [{ field: 'stageVisibility', code: 'INVALID_STAGE_VISIBILITY', message }],
+    });
+  }
   if (dto.evaluationEnd < dto.evaluationStart) {
     throw new BadRequestException('The period end cannot be before the period start.');
   }
@@ -759,7 +780,35 @@ export type ReviewCycleParticipantDetail = CycleParticipant & {
   kpiTemplateId: string | null;
   behavioralTemplateId: string | null;
 };
-export type ReviewCycleDetail = Cycle & Readers & { stages: CycleStage[]; participants: ReviewCycleParticipantDetail[] };
+export type ReviewCycleDetail = Cycle & Readers & {
+  stages: CycleStage[];
+  participants: ReviewCycleParticipantDetail[];
+  stageVisibility?: StageVisibility[];
+};
+
+function visibilityOf({ perspective, employeeVisible, managerVisible }: StageVisibility): StageVisibility {
+  return { perspective, employeeVisible, managerVisible };
+}
+
+function retainedVisibility(stages: CycleStage[], stored: CycleStageVisibility[]): StageVisibility[] | undefined {
+  if (stored.length === 0) return undefined;
+  return stages.map(({ perspective }) => {
+    const current = stored.find((row) => row.perspective === perspective);
+    return current ? visibilityOf(current) : { perspective, employeeVisible: false, managerVisible: false };
+  });
+}
+
+async function saveVisibility(stores: Stores, cycleId: string, readers: Readers, stageVisibility?: StageVisibility[]) {
+  const legacy = stageVisibility ? {
+    ...readers,
+    employeeVisible: stageVisibility.every((row) => row.employeeVisible),
+    managerVisible: stageVisibility.every((row) => row.managerVisible),
+  } : readers;
+  await stores.visibility.save({ cycleId, ...legacy });
+  if (!stageVisibility) return legacy;
+  await stores.stageVisibility.save(stageVisibility.map((row) => ({ cycleId, ...row })));
+  return { ...legacy, stageVisibility };
+}
 
 /** The latest stage deadline, as an ISO text, or null when no stage has one. */
 function lastDeadline(stages: { deadline: Date | null }[]): string | null {

@@ -156,7 +156,7 @@ describe("contrast", () => {
 
 describe("the family of each status", () => {
   it.each([
-    ["review cycle", CYCLE_STATUS_TONES, { draft: "neutral", scheduled: "queued", active: "active", completed: "complete", cancelled: "alert" }],
+    ["review cycle", CYCLE_STATUS_TONES, { draft: "neutral", scheduled: "queued", active: "assigned", completed: "complete", cancelled: "alert" }],
     ["evaluation", EVALUATION_STATUS_TONES, { locked: "neutral", not_started: "neutral", in_progress: "active", submitted: "queued", completed: "complete" }],
     ["template version", TEMPLATE_VERSION_STATUS_TONES, { draft: "neutral", published: "complete" }],
     ["notice", NTE_STATUS_TONES, { draft: "neutral", issued: "assigned", responded: "queued", closed: "complete", cancelled: "alert" }],

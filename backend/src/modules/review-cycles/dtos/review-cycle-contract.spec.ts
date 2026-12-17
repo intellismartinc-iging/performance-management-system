@@ -40,6 +40,14 @@ const draft = {
 };
 
 describe("review cycle request contract", () => {
+  it("validates matrix cells at the Nest request boundary", async () => {
+    const stageVisibility = draft.stages.map(({ perspective }) => ({ perspective, employeeVisible: false, managerVisible: true }));
+    expect(await errorPaths(CreateReviewCycleDto, { ...draft, stageVisibility })).toEqual([]);
+    expect(await errorPaths(CreateReviewCycleDto, { ...draft, stageVisibility: null })).toEqual(["stageVisibility"]);
+    expect(await errorPaths(CreateReviewCycleDto, {
+      ...draft, stageVisibility: [{ ...stageVisibility[0], hrVisible: false }, stageVisibility[1]],
+    })).toEqual(["stageVisibility.0.hrVisible"]);
+  });
   it("accepts the body the shared create schema produces", async () => {
     const body = createReviewCycleRequestSchema.parse(draft);
 
