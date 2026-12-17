@@ -3,9 +3,11 @@ import {
   type ReviewCycleDetailDto,
   type ReviewCycleOptionsDto,
   type ReviewType,
+  type StageVisibility,
 } from "@pms/shared-types";
 
 import { weightsOf } from "@/features/review-cycles/services/cycle-components";
+import { positionKey } from "@/features/review-cycles/services/position-assignments";
 
 /** The stages of a cycle (PRD Cyc-003): self, manager, and HR, with optional peer and upward ones. */
 export type StageKind = "self" | "manager" | "peer" | "upward" | "hr";
@@ -31,19 +33,23 @@ export interface CycleDraft {
   description: string;
   usesGoals: boolean;
   usesBehavioral: boolean;
+  /** Percents as typed. They count only when both components are chosen. */
+  goalsWeight: string;
+  behavioralWeight: string;
   employeeVisible: boolean;
   managerVisible: boolean;
   earlierAnswersVisible: boolean;
+  stageVisibility?: StageVisibility[];
   participantIds: string[];
   /** The peers of each participant, by participant. Used with a peer stage. */
   peerChoices: Record<string, string[]>;
   /** The anonymity minimum as typed. Used with a peer or upward stage. */
   anonymityMinimum: string;
-  /** A KPI template that HR chose for one employee, by employee id. */
+  /** A KPI template that HR chose for one employee, by employee id. It wins over the position. */
   kpiChoices: Record<string, string>;
-  behavioralDefaultId: string;
-  /** A behavioral template for one position, by position text. */
-  behavioralOverrides: Record<string, string>;
+  /** The KPI and behavioral templates of each position, by `positionKey`. */
+  kpiPositionChoices: Record<string, string>;
+  behavioralPositionChoices: Record<string, string>;
   stages: StageDraft[];
 }
 
@@ -70,6 +76,8 @@ export function newCycleDraft(): CycleDraft {
     description: "",
     usesGoals: true,
     usesBehavioral: true,
+    goalsWeight: "50",
+    behavioralWeight: "50",
     employeeVisible: true,
     managerVisible: true,
     earlierAnswersVisible: true,
@@ -77,8 +85,8 @@ export function newCycleDraft(): CycleDraft {
     peerChoices: {},
     anonymityMinimum: "3",
     kpiChoices: {},
-    behavioralDefaultId: "",
-    behavioralOverrides: {},
+    kpiPositionChoices: {},
+    behavioralPositionChoices: {},
     stages: [
       { perspective: "self", deadline: "", evaluatorId: "" },
       { perspective: "manager", deadline: "", evaluatorId: "" },
@@ -114,15 +122,31 @@ export function matchKpi(templates: ReviewCycleOptionsDto["kpiTemplates"], posit
   return matches.length > 1 ? { kind: "choose", templates: matches } : { kind: "none" };
 }
 
+/** The step of a field that is not on the details step. A stage, and a participant, are read by their path. */
+const FIELD_STEPS: Readonly<Record<string, WizardStep>> = {
+  usesGoals: "templates",
+  goalsWeight: "templates",
+  behavioralWeight: "templates",
+  stages: "stages",
+  anonymityThreshold: "stages",
+  accomplishmentDeadline: "stages",
+  verificationDeadline: "stages",
+  employeeVisible: "stages",
+  managerVisible: "stages",
+  earlierAnswersVisible: "stages",
+  stageVisibility: "stages",
+};
+
 /** The wizard step that owns the field of a schema issue, so a failed save shows the message where it can be fixed. */
 export function stepOfPath(path: readonly PropertyKey[]): WizardStep {
   const [root, , field] = path;
-  if (root === "stages") return "stages";
   if (root === "participants") {
+    // The peers are chosen with the stages.
+    if (field === "peerIds") return "stages";
     return field === "kpiTemplateId" || field === "behavioralTemplateId" ? "templates" : "participants";
   }
-  // Every other field (name, review type, the dates, the weights) belongs to the details step.
-  return "details";
+  // Every other field (name, review type, the dates of the period) belongs to the details step.
+  return FIELD_STEPS[String(root)] ?? "details";
 }
 
 const EVALUATOR_ROLES = {
@@ -135,10 +159,16 @@ const EVALUATOR_ROLES = {
 
 const isAnonymousStage = ({ perspective }: StageDraft) => perspective === "peer" || perspective === "upward";
 
-/** One behavioral template per participant: the override of the position, else the default, else none. */
-function behavioralTemplateFor(draft: CycleDraft, position: string | null): string | undefined {
-  const chosen = (position !== null ? draft.behavioralOverrides[position] : undefined) || draft.behavioralDefaultId;
-  return chosen || undefined;
+/** The templates of one participant: the choice of the position, under a personal KPI choice. */
+function templatesFor(draft: CycleDraft, employeeId: string, position: string | null) {
+  const key = positionKey(position);
+  // A component that the cycle leaves out sends no template.
+  const kpiTemplateId = draft.usesGoals ? draft.kpiChoices[employeeId] || draft.kpiPositionChoices[key] : undefined;
+  const behavioralTemplateId = draft.usesBehavioral ? draft.behavioralPositionChoices[key] : undefined;
+  return {
+    ...(kpiTemplateId ? { kpiTemplateId } : {}),
+    ...(behavioralTemplateId ? { behavioralTemplateId } : {}),
+  };
 }
 
 /**
@@ -151,17 +181,14 @@ export function toCycleRequest(draft: CycleDraft, options: ReviewCycleOptionsDto
   const hasPeers = draft.stages.some((stage) => stage.perspective === "peer");
   const participants = draft.participantIds.map((employeeId) => {
     const position = options.employees.find((employee) => employee.employeeId === employeeId)?.position ?? null;
-    // A component that the cycle leaves out sends no template.
-    const kpiTemplateId = draft.usesGoals ? draft.kpiChoices[employeeId] : undefined;
-    const behavioralTemplateId = draft.usesBehavioral ? behavioralTemplateFor(draft, position) : undefined;
     return {
       employeeId,
-      ...(kpiTemplateId ? { kpiTemplateId } : {}),
-      ...(behavioralTemplateId ? { behavioralTemplateId } : {}),
+      ...templatesFor(draft, employeeId, position),
       peerIds: hasPeers ? (draft.peerChoices[employeeId] ?? []) : [],
     };
   });
 
+  const stageVisibility = visibilityRows(draft);
   return createReviewCycleRequestSchema.safeParse({
     name: draft.name,
     reviewType: draft.reviewType,
@@ -172,8 +199,9 @@ export function toCycleRequest(draft: CycleDraft, options: ReviewCycleOptionsDto
     accomplishmentDeadline: toInstant(draft.accomplishmentDeadline, "end") || null,
     description: draft.description,
     ...weightsOf(draft),
-    employeeVisible: draft.employeeVisible,
-    managerVisible: draft.managerVisible,
+    employeeVisible: stageVisibility.every((row) => row.employeeVisible),
+    managerVisible: stageVisibility.every((row) => row.managerVisible),
+    stageVisibility,
     earlierAnswersVisible: draft.earlierAnswersVisible,
     anonymityThreshold: draft.stages.some(isAnonymousStage) ? Number(draft.anonymityMinimum) || null : null,
     stages: draft.stages.map((stage) => ({
@@ -184,6 +212,15 @@ export function toCycleRequest(draft: CycleDraft, options: ReviewCycleOptionsDto
     })),
     participants,
   });
+}
+
+export function visibilityRows({
+  stages, stageVisibility, employeeVisible, managerVisible,
+}: Pick<CycleDraft, "stageVisibility" | "employeeVisible" | "managerVisible"> & {
+  stages: readonly Pick<StageDraft, "perspective">[];
+}): StageVisibility[] {
+  return stages.map(({ perspective }) => stageVisibility?.find((row) => row.perspective === perspective)
+    ?? { perspective, employeeVisible, managerVisible });
 }
 
 type DetailParticipant = ReviewCycleDetailDto["participants"][number];
@@ -197,43 +234,50 @@ function mostUsed(ids: readonly string[]): string {
   return [...counts.entries()].reduce<[string, number]>((best, entry) => (entry[1] > best[1] ? entry : best), ["", 0])[0];
 }
 
-/**
- * The behavioral default and the override of each position, from the templates that the
- * participants hold. A template that the options no longer offer is left out.
- */
+/** The template that most people hold under each position key. */
+function mostUsedByPosition(held: readonly (readonly [key: string, templateId: string])[]): Record<string, string> {
+  const keys = [...new Set(held.map(([key]) => key))];
+  return Object.fromEntries(keys.map((key) => [key, mostUsed(held.filter(([other]) => other === key).map(([, id]) => id))]));
+}
+
+/** The behavioral template of each position. A template that the options no longer offer is left out. */
 function behavioralChoicesOf(
   participants: readonly DetailParticipant[],
   employees: ReadonlyMap<string, OptionEmployee>,
   offered: ReadonlySet<string>,
-): Pick<CycleDraft, "behavioralDefaultId" | "behavioralOverrides"> {
-  const chosenBy = (person: DetailParticipant) =>
-    person.behavioralTemplateId && offered.has(person.behavioralTemplateId) ? person.behavioralTemplateId : "";
-  const behavioralDefaultId = mostUsed(participants.map(chosenBy).filter(Boolean));
-
-  const behavioralOverrides: Record<string, string> = {};
-  for (const person of participants) {
-    const position = employees.get(person.employeeId)?.position ?? null;
-    const chosen = chosenBy(person);
-    if (position !== null && chosen && chosen !== behavioralDefaultId) behavioralOverrides[position] ??= chosen;
-  }
-  return { behavioralDefaultId, behavioralOverrides };
+): Pick<CycleDraft, "behavioralPositionChoices"> {
+  const held = participants.flatMap((person) => {
+    const templateId = person.behavioralTemplateId;
+    if (!templateId || !offered.has(templateId)) return [];
+    return [[positionKey(employees.get(person.employeeId)?.position ?? null), templateId] as const];
+  });
+  return { behavioralPositionChoices: mostUsedByPosition(held) };
 }
 
-/** The KPI template of each participant, kept only when it still fits the position of the employee. */
+/**
+ * The KPI template of each position, and of each person who holds another one. A template is kept
+ * only when it still fits the position of the employee.
+ */
 function kpiChoicesOf(
   participants: readonly DetailParticipant[],
   employees: ReadonlyMap<string, OptionEmployee>,
   templates: ReviewCycleOptionsDto["kpiTemplates"],
-): Record<string, string> {
+): Pick<CycleDraft, "kpiChoices" | "kpiPositionChoices"> {
   const positions = new Map(templates.map((template) => [template.templateId, template.position]));
-  const choices: Record<string, string> = {};
-  for (const person of participants) {
-    const templateId = person.kpiTemplateId;
-    if (templateId && positions.get(templateId) === (employees.get(person.employeeId)?.position ?? null)) {
-      choices[person.employeeId] = templateId;
-    }
-  }
-  return choices;
+  const held = participants.flatMap(({ employeeId, kpiTemplateId }) => {
+    const position = employees.get(employeeId)?.position ?? null;
+    if (!kpiTemplateId || positions.get(kpiTemplateId) !== position) return [];
+    return [{ employeeId, key: positionKey(position), templateId: kpiTemplateId }];
+  });
+  const kpiPositionChoices = mostUsedByPosition(held.map(({ key, templateId }) => [key, templateId] as const));
+  const own = held.filter(({ key, templateId }) => kpiPositionChoices[key] !== templateId);
+  return { kpiPositionChoices, kpiChoices: Object.fromEntries(own.map(({ employeeId, templateId }) => [employeeId, templateId])) };
+}
+
+/** The weights of a saved cycle as typed percents. With one component, both start at half, as in a new draft. */
+function percentsOf({ goalsWeight, behavioralWeight }: ReviewCycleDetailDto): Pick<CycleDraft, "goalsWeight" | "behavioralWeight"> {
+  if (goalsWeight <= 0 || behavioralWeight <= 0) return { goalsWeight: "50", behavioralWeight: "50" };
+  return { goalsWeight: String(Math.round(goalsWeight * 100)), behavioralWeight: String(Math.round(behavioralWeight * 100)) };
 }
 
 /** The stages of a cycle in order, with the day of each deadline in Manila. */
@@ -255,6 +299,7 @@ export function draftFromDetail(detail: ReviewCycleDetailDto, options: ReviewCyc
   const employees = new Map(options.employees.map((person) => [person.employeeId, person]));
   const participants = detail.participants.filter((person) => employees.has(person.employeeId));
   const offeredBehavioral = new Set(options.behavioralTemplates.map((template) => template.templateId));
+  const stages = stagesOf(detail.stages);
 
   return {
     name: detail.name,
@@ -267,17 +312,24 @@ export function draftFromDetail(detail: ReviewCycleDetailDto, options: ReviewCyc
     description: detail.description ?? "",
     usesGoals: detail.goalsWeight > 0,
     usesBehavioral: detail.behavioralWeight > 0,
+    ...percentsOf(detail),
     employeeVisible: detail.employeeVisible,
     managerVisible: detail.managerVisible,
     earlierAnswersVisible: detail.earlierAnswersVisible,
+    ...(detail.stageVisibility && {
+      stageVisibility: visibilityRows({
+        stages, stageVisibility: detail.stageVisibility,
+        employeeVisible: false, managerVisible: false,
+      }),
+    }),
     participantIds: participants.map((person) => person.employeeId),
     // A peer who left is not offered any more, so the save leaves them out.
     peerChoices: Object.fromEntries(
       participants.map((person) => [person.employeeId, (person.peerIds ?? []).filter((peer) => employees.has(peer))]),
     ),
     anonymityMinimum: String(detail.anonymityThreshold ?? 3),
-    kpiChoices: kpiChoicesOf(participants, employees, options.kpiTemplates),
+    ...kpiChoicesOf(participants, employees, options.kpiTemplates),
     ...behavioralChoicesOf(participants, employees, offeredBehavioral),
-    stages: stagesOf(detail.stages),
+    stages,
   };
 }

@@ -5,7 +5,7 @@ import { CycleRegisterSkeleton } from "@/features/review-cycles/components/cycle
 
 export default function ReviewCyclesLoading() {
   return (
-    <ListingPageTemplate title={CYCLES_PAGE.title} description={CYCLES_PAGE.description} hasTabs actions={<HeaderActionSkeleton roles={["hr"]} width="w-34" />}>
+    <ListingPageTemplate title={CYCLES_PAGE.title} description={CYCLES_PAGE.description} actions={<HeaderActionSkeleton roles={["hr"]} width="w-34" />}>
       <CycleRegisterSkeleton />
     </ListingPageTemplate>
   );

@@ -57,10 +57,22 @@ export function ListingPagination({
   const firstRow = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const lastRow = Math.min(currentPage * pageSize, totalRows);
   const ref = useRef<HTMLDivElement>(null);
-  // The pager sits under the rows: another page shows from the top of the body that scrolls.
+  const drawnPage = useRef(currentPage);
+  // The pager sits under the rows: another page shows from the top. More than one body can scroll
+  // around it (the cycle wizard), depending on the height of the screen, so each goes to its top.
+  // In the middle of a long page (the review step), an anchor around the table shows instead.
   useEffect(() => {
-    const body = ref.current?.closest('[data-slot="pinned-body"]');
-    if (body) body.scrollTop = 0;
+    const anchor = ref.current?.closest("[data-page-anchor]");
+    if (anchor) {
+      if (drawnPage.current !== currentPage) anchor.scrollIntoView?.({ block: "start" });
+      drawnPage.current = currentPage;
+      return;
+    }
+    let body = ref.current?.closest('[data-slot="pinned-body"]');
+    while (body) {
+      body.scrollTop = 0;
+      body = body.parentElement?.closest('[data-slot="pinned-body"]');
+    }
   }, [currentPage]);
 
   return (

@@ -160,23 +160,7 @@ describe("PipContent", () => {
     expect(getScopedEmployees).not.toHaveBeenCalled();
   });
 
-  it("shows all six staff table headers without sort controls", async () => {
-    getCurrentUser.mockResolvedValue(account("ADMIN"));
-    getPlans.mockResolvedValue(ok([summary(guid(251), "active")]));
-
-    render(await PipContent());
-
-    const table = screen.getByRole("table", { name: "Performance improvement plans" });
-    const headers = within(table).getAllByRole("columnheader");
-    expect(headers.map((header) => header.textContent)).toEqual([
-      "Employee Name", "Plan", "Enrollment", "Weekly Progress", "Period", "Status",
-    ]);
-    for (const header of headers) {
-      expect(within(header).queryByRole("button")).not.toBeInTheDocument();
-    }
-  });
-
-  it("shows scoped staff metrics, searches plans, and paginates the register", async () => {
+  it("shows the staff register with no count cards, and paginates it", async () => {
     getCurrentUser.mockResolvedValue(account("ADMIN"));
     getPlans.mockResolvedValue(ok([
       summary(guid(251), "awaiting_planning", { origin: "automatic", referralCount: 2 }),
@@ -189,17 +173,96 @@ describe("PipContent", () => {
     ]));
     const user = userEvent.setup();
     render(await PipContent());
-    expect(screen.getByText("Awaiting Assessment").nextElementSibling).toHaveTextContent("1");
-    expect(screen.getByText("Closed Plans").nextElementSibling).toHaveTextContent("1");
+
+    expect(screen.queryAllByRole("term")).toHaveLength(0);
+    for (const count of ["Active Plans", "Awaiting Assessment", "Closed Plans"]) expect(screen.queryByText(count)).toBeNull();
     expect(screen.getByText("Automatic (2 Referrals)")).toBeVisible();
     expect(screen.getByText("1 / 3 Assessed")).toBeVisible();
-    expect(screen.getByText("Dec 1, 2026 to Dec 21, 2026")).toBeVisible();
+    expect(screen.getByText("Dec 1 - Dec 21, 2026")).toBeVisible();
     expect(screen.getAllByRole("row")).toHaveLength(11);
     await user.click(screen.getByRole("button", { name: "Next page" }));
     expect(screen.getAllByRole("row")).toHaveLength(3);
-    await user.type(screen.getByRole("searchbox", { name: "Search plans" }), "Ben");
-    expect(screen.getAllByRole("row")).toHaveLength(2);
+  });
+
+  /** Three plans whose order differs by column, and whose real order differs from the order of the printed words. */
+  async function renderSortable() {
+    const THIRD = guid(29);
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    getScopedEmployees.mockResolvedValue(ok([person(EMPLOYEE, "Ana"), person(OTHER, "Ben"), person(THIRD, "Carl")]));
+    getPlans.mockResolvedValue(ok([
+      summary(guid(253), "active", {
+        employeeId: THIRD, title: "Bravo", origin: "automatic", referralCount: 1,
+        totalWeeks: 12, assessedWeeks: 3, periodStart: "2026-11-20", periodEnd: "2026-12-03",
+      }),
+      summary(guid(251), "completed", {
+        title: "Charlie", totalWeeks: 2, assessedWeeks: 2, periodStart: "2026-12-01", periodEnd: "2026-12-21",
+      }),
+      summary(guid(252), "awaiting_planning", { employeeId: OTHER, title: "Alpha", origin: "automatic", referralCount: 2 }),
+    ]));
+    render(await PipContent());
+    return userEvent.setup();
+  }
+
+  const shownNames = () =>
+    within(screen.getByRole("table", { name: "Performance improvement plans" }))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getByRole("link").textContent!.replace(" Cruz", ""));
+
+  it.each([
+    ["Employee Name", ["Ana", "Ben", "Carl"], ["Carl", "Ben", "Ana"]],
+    ["Plan", ["Ben", "Carl", "Ana"], ["Ana", "Carl", "Ben"]],
+    ["Enrollment", ["Carl", "Ben", "Ana"], ["Ana", "Ben", "Carl"]],
+    // By the assessed share: a plan with no week stays last both ways.
+    ["Weekly Progress", ["Carl", "Ana", "Ben"], ["Ana", "Carl", "Ben"]],
+    // By the start day: "Not Scheduled" stays last both ways.
+    ["Period", ["Carl", "Ana", "Ben"], ["Ana", "Carl", "Ben"]],
+    // By the life of a plan, not by the word of the status.
+    ["Status", ["Ben", "Carl", "Ana"], ["Ana", "Carl", "Ben"]],
+  ])("sorts the register by %s both ways", async (heading, ascending, descending) => {
+    const user = await renderSortable();
+    expect(shownNames()).toEqual(["Carl", "Ana", "Ben"]);
+
+    await user.click(screen.getByRole("button", { name: heading }));
+    expect(shownNames()).toEqual(ascending);
+    await user.click(screen.getByRole("button", { name: heading }));
+    expect(shownNames()).toEqual(descending);
+  });
+
+  it("searches the employee name and the plan title, filters by status, and says when nothing matches", async () => {
+    const user = await renderSortable();
+    const search = screen.getByRole("searchbox", { name: "Search" });
+
+    await user.type(search, "ben");
+    expect(shownNames()).toEqual(["Ben"]);
     expect(screen.getByRole("link", { name: "Ben Cruz" })).toHaveAttribute("href", "/pip/" + guid(252));
+    await user.clear(search);
+    await user.type(search, "charlie");
+    expect(shownNames()).toEqual(["Ana"]);
+    await user.clear(search);
+    await user.click(screen.getByRole("combobox", { name: "Plan status" }));
+    await user.click(screen.getByRole("option", { name: "Active" }));
+    expect(shownNames()).toEqual(["Carl"]);
+    await user.type(search, "nobody");
+    expect(screen.getByText("No plans match these filters.")).toBeVisible();
+  });
+
+  it("is compact, and lets a long plan, enrollment, and period wrap", async () => {
+    await renderSortable();
+
+    expect(screen.getByRole("table", { name: "Performance improvement plans" })).toHaveClass("sm:[&_td]:px-3");
+    for (const words of ["Bravo", "Automatic (1 Referral)", "Nov 20 - Dec 3, 2026"]) {
+      expect(screen.getByText(words)).toHaveClass("whitespace-normal");
+    }
+  });
+
+  it("says that there is no plan yet", async () => {
+    getCurrentUser.mockResolvedValue(account("ADMIN"));
+    getPlans.mockResolvedValue(ok([]));
+
+    render(await PipContent());
+
+    expect(screen.getByText("No improvement plans yet.")).toBeVisible();
   });
 
   it("keeps the list when the masterlist is refused, with a plain name", async () => {

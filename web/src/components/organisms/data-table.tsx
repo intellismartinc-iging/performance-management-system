@@ -17,6 +17,8 @@ import {
   BODY_CLASS,
   BODY_ROW_CLASS,
   CELL_CLASS,
+  COMPACT_CLASS,
+  type TableDensity,
   HEADER_CLASS,
   HEAD_CLASS,
   HEAD_ROW_CLASS,
@@ -24,6 +26,10 @@ import {
   TABLE_CLASS,
 } from "@/components/organisms/data-table-layout";
 import { SkeletonRows } from "@/components/organisms/data-table-skeleton";
+
+/** A selection box is small to see and 44 px to touch. */
+const TOUCH_CELL_CLASS = "grid size-pms-touch place-items-center";
+const TOUCH_BOX_CLASS = "after:inset-auto after:size-pms-touch";
 
 type RowId = string | number;
 export type SortDirection = "asc" | "desc";
@@ -71,6 +77,8 @@ interface DataTableProps<Row> {
   sort?: DataTableSort;
   selection?: DataTableSelection<Row>;
   expansion?: DataTableExpansion<Row>;
+  /** "compact" narrows the cells, for a table with many columns. */
+  density?: TableDensity;
 }
 
 export function DataTable<Row>({
@@ -85,6 +93,7 @@ export function DataTable<Row>({
   sort,
   selection,
   expansion,
+  density,
 }: DataTableProps<Row>) {
   const columnCount =
     columns.length + (selection ? 1 : 0) + (expansion ? 1 : 0);
@@ -119,7 +128,7 @@ export function DataTable<Row>({
     <Table
       role="table"
       scrollRegionLabel={caption}
-      className={TABLE_CLASS}
+      className={density ? `${TABLE_CLASS} ${COMPACT_CLASS}` : TABLE_CLASS}
       aria-busy={isLoading || undefined}
     >
       <TableCaption className="sr-only">{caption}</TableCaption>
@@ -132,13 +141,22 @@ export function DataTable<Row>({
           )}
           {selection && (
             <TableHead role="columnheader" scope="col" className={`sm:w-10 ${HEAD_CLASS}`}>
-              <Checkbox
-                aria-label="Select all rows"
-                checked={allSelected}
-                indeterminate={someSelected}
-                disabled={rows.length === 0 || isLoading}
-                onCheckedChange={toggleAll}
-              />
+              <div className="flex items-center gap-2">
+                <div className={TOUCH_CELL_CLASS}>
+                  <Checkbox
+                    aria-label="Select all rows"
+                    checked={allSelected}
+                    indeterminate={someSelected}
+                    disabled={rows.length === 0 || isLoading}
+                    className={TOUCH_BOX_CLASS}
+                    onCheckedChange={toggleAll}
+                  />
+                </div>
+                {/* On a phone the box stands alone over the rows, so it says on screen what it does. */}
+                <span aria-hidden="true" className="sm:hidden">
+                  Select all
+                </span>
+              </div>
             </TableHead>
           )}
           {columns.map((column) => {
@@ -237,11 +255,14 @@ export function DataTable<Row>({
                   )}
                   {selection && (
                     <TableCell role="cell" className={`sm:w-10 ${CELL_CLASS}`}>
-                      <Checkbox
-                        aria-label={`Select ${selection.getRowLabel(row)}`}
-                        checked={selection.selectedIds.has(id)}
-                        onCheckedChange={(checked) => toggleRow(id, checked)}
-                      />
+                      <div className={TOUCH_CELL_CLASS}>
+                        <Checkbox
+                          aria-label={`Select ${selection.getRowLabel(row)}`}
+                          checked={selection.selectedIds.has(id)}
+                          className={TOUCH_BOX_CLASS}
+                          onCheckedChange={(checked) => toggleRow(id, checked)}
+                        />
+                      </div>
                     </TableCell>
                   )}
                   {columns.map((column) => (

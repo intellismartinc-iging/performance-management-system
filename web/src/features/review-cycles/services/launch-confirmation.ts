@@ -18,10 +18,12 @@ export function scheduleConfirmation(cycleName: string, assessmentStart: string)
  * undone. The assignments exist after it, the templates are frozen, and the cycle can only be cancelled.
  */
 export function launchConfirmation(cycleName: string, participantCount: number): LaunchConfirmation {
-  const people = participantCount === 1 ? "1 participant" : `${participantCount} participants`;
+  const people = participantCount === 1 ? "1 reviewee" : `${participantCount} reviewees`;
   return {
     title: "Launch this cycle?",
     description: `Launching "${cycleName}" creates the reviews for ${people} and makes it Active. After this, the templates can't be changed and you can't edit the cycle, only cancel it. This can't be undone.`,
     confirmLabel: "Launch Cycle",
   };
 }
+
+export const LAUNCH_FAILED = "The cycle was not launched";

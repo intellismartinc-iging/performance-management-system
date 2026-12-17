@@ -18,10 +18,14 @@ export const metadata: Metadata = { title: "Edit Review Cycle" };
 
 interface EditReviewCyclePageProps {
   params: Promise<{ "cycle-id": string }>;
+  /** `launch=refused`: a new cycle was saved, and its launch was refused. */
+  searchParams: Promise<{ launch?: string | string[] }>;
 }
 
-async function EditReviewCycle({ params }: EditReviewCyclePageProps) {
+async function EditReviewCycle({ params, searchParams }: EditReviewCyclePageProps) {
   const { "cycle-id": cycleId } = await params;
+  // Only this one value counts: the page shows its own words, never text from the address.
+  const launchRefused = (await searchParams).launch === "refused";
   const [cycle, options, readiness] = await Promise.all([
     getReviewCycle(cycleId),
     getReviewCycleOptions(),
@@ -46,6 +50,7 @@ async function EditReviewCycle({ params }: EditReviewCyclePageProps) {
         draft,
         issues: readiness.data,
         removedParticipants,
+        launchRefused,
         onLaunch: launchReviewCycle.bind(null, cycleId),
         onSchedule: scheduleReviewCycle.bind(null, cycleId),
         onCancel: cancelReviewCycle.bind(null, cycleId),
@@ -56,10 +61,10 @@ async function EditReviewCycle({ params }: EditReviewCyclePageProps) {
   );
 }
 
-export default function EditReviewCyclePage({ params }: EditReviewCyclePageProps) {
+export default function EditReviewCyclePage({ params, searchParams }: EditReviewCyclePageProps) {
   return (
     <Suspense fallback={<CycleWizardSkeleton isEdit />}>
-      <EditReviewCycle params={params} />
+      <EditReviewCycle params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

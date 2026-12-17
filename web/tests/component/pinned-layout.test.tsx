@@ -6,6 +6,7 @@ import type { ReviewCycleListRowDto } from "@pms/shared-types";
 import { ListingPagination } from "@/components/molecules/listing-pagination";
 import { PinnedBody } from "@/components/molecules/pinned-body";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
+import ReviewCyclesLoading from "@/app/(workspace)/review-cycles/loading";
 import { ReviewCyclesContent } from "@/features/review-cycles/components/review-cycles-content";
 import { ReviewList } from "@/features/review-cycles/components/review-list";
 
@@ -80,6 +81,25 @@ describe("a page change in a pinned body", () => {
     expect(region("Things").scrollTop).toBe(0);
     expect(next).toHaveFocus();
   });
+
+  // The cycle wizard: on a high screen the inner box scrolls, on a low one the outer body does.
+  it("shows the new page from its top in every body that can scroll around the pager", () => {
+    const nested = (page: number) => (
+      <PinnedBody label="Things">
+        <div data-slot="pinned-body" data-testid="inner">
+          <ListingPagination page={page} pageSize={10} pageSizes={[10]} totalRows={40} onPageChange={() => {}} onPageSizeChange={() => {}} />
+        </div>
+      </PinnedBody>
+    );
+    const { rerender } = render(nested(1));
+    region("Things").scrollTop = 200;
+    screen.getByTestId("inner").scrollTop = 300;
+
+    rerender(nested(2));
+
+    expect(screen.getByTestId("inner").scrollTop).toBe(0);
+    expect(region("Things").scrollTop).toBe(0);
+  });
 });
 
 describe("a listing page", () => {
@@ -119,17 +139,19 @@ describe("a listing page", () => {
     expect(region("Review list").scrollTop).toBe(0);
   });
 
-  it("keeps the tabs of the cycles out of the part that scrolls, and scrolls what leads the table", async () => {
+  it("scrolls the register of cycles, which has no tabs, in the body of the page", () => {
+    render(<ReviewCyclesLoading />);
+
+    expect(region("Review Cycles content")).toBeTruthy();
+    expect(screen.queryByRole("tablist")).toBeNull();
+  });
+
+  it("scrolls what leads the cycles with their table, and draws no scroller of its own", () => {
     render(<ReviewCyclesContent result={{ kind: "ok", data: [CYCLE] }} lead={<p>Needs attention</p>} />);
-    const body = region("Review cycle register list");
 
-    expect(within(body).queryByRole("tablist")).toBeNull();
-    expect(within(body).getByText("Needs attention")).toBeTruthy();
-    expect(within(body).getByRole("table")).toBeTruthy();
-
-    body.scrollTop = 200;
-    await userEvent.setup().click(screen.getByRole("tab", { name: "Active" }));
-    expect(region("Review cycle register list").scrollTop).toBe(0);
+    expect(screen.getByText("Needs attention")).toBeTruthy();
+    expect(screen.getByRole("table")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Review cycle register list" })).toBeNull();
   });
 
   it.each([

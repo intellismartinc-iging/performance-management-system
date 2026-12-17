@@ -34,3 +34,12 @@ export function formatWorkspaceTime(value: string): string {
   // Newer ICU writes a narrow no-break space before AM and PM.
   return TIME_FORMAT.format(new Date(value)).replace(/ /g, " ");
 }
+
+/** The first day of a period within one year, without the year: the last day says it. */
+const MONTH_DAY = new Intl.DateTimeFormat("en-PH", { month: "short", day: "numeric", timeZone: WORKSPACE_TIME_ZONE });
+
+/** A period of two calendar days, "Jul 1 - Sep 30, 2026". A plain hyphen: `formatRange` changes with ICU. */
+export function formatPeriod(start: string, end: string): string {
+  const first = start.slice(0, 4) === end.slice(0, 4) ? MONTH_DAY.format(new Date(start)) : formatWorkspaceDate(start);
+  return `${first} - ${formatWorkspaceDate(end)}`;
+}

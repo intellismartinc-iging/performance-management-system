@@ -1,3 +1,5 @@
+"use client";
+
 import type { DashboardDto } from "@pms/shared-types";
 
 import { CountUp } from "@/components/atoms/count-up";

@@ -1,7 +1,9 @@
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { REVIEW_TONE_INK_CLASS, REVIEW_TONE_SURFACE_CLASS, type ReviewTone } from "@/constants/review-tones";
 
 interface MetricCardProps {
   label: string;
@@ -11,6 +13,8 @@ interface MetricCardProps {
   href?: string;
   /** Classes of the card, for example a hover. */
   className?: string;
+  /** A tile with an icon at the start of the card, in the colors of a tone. */
+  icon?: { icon: LucideIcon; tone: ReviewTone };
 }
 
 export function MetricCard({
@@ -19,11 +23,21 @@ export function MetricCard({
   description,
   href,
   className = "",
+  icon,
 }: MetricCardProps) {
+  const Icon = icon?.icon;
   const card = (
     <Card className={`h-full ${className}`}>
-      <CardContent className="grid gap-2">
-        <dl className="grid gap-2">
+      <CardContent className={icon ? "flex items-center gap-3" : "grid gap-2"}>
+        {icon && Icon && (
+          <span
+            aria-hidden="true"
+            className={`flex size-11 shrink-0 items-center justify-center rounded-pms-control border ${REVIEW_TONE_SURFACE_CLASS[icon.tone]} ${REVIEW_TONE_INK_CLASS[icon.tone]}`}
+          >
+            <Icon className="size-5" />
+          </span>
+        )}
+        <dl className="grid min-w-0 gap-2">
           <dt className="text-pms-label text-muted-foreground">{label}</dt>
           <dd className="text-pms-metric tabular-nums wrap-break-word">
             {value}

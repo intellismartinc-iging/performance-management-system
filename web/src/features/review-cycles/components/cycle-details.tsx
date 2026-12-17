@@ -5,19 +5,20 @@ import { TriangleAlertIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { BackLink } from "@/components/molecules/back-link";
-import { StatusBadge } from "@/components/atoms/status-badge";
 import { ListingTabs } from "@/components/molecules/listing-tabs";
 import { ConfirmationDialog } from "@/components/molecules/confirmation-dialog";
+import { PinnedBody } from "@/components/molecules/pinned-body";
 import { ReasonDialog } from "@/components/molecules/reason-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { CYCLE_STATUS_LABELS, CYCLE_STATUS_TONES, REVIEW_TYPE_LABELS } from "@/constants/domain-labels";
+import { PINNED_STACK_CLASS } from "@/constants/pinned-layout";
+import { CycleDetailsHeader } from "@/features/review-cycles/components/cycle-details-header";
 import { CycleHistoryTab } from "@/features/review-cycles/components/cycle-history-tab";
 import { CycleOverview } from "@/features/review-cycles/components/cycle-overview";
 import { CycleParticipantsTab } from "@/features/review-cycles/components/cycle-participants-tab";
 import { CycleProgressTab, type ReopenTarget } from "@/features/review-cycles/components/cycle-progress-tab";
 import { CycleResultsTab, type CycleResultsTabProps } from "@/features/review-cycles/components/cycle-results-tab";
+import { CycleSummaryCard } from "@/features/review-cycles/components/cycle-summary-card";
 import { ExtendDeadlinesDialog, type ExtensionInput } from "@/features/review-cycles/components/extend-deadlines-dialog";
 import { describeReopening, isOpenToChanges } from "@/features/review-cycles/services/cycle-changes";
 import { formatWorkspaceDate } from "@/utils/workspace-date";
@@ -25,7 +26,8 @@ import { formatWorkspaceDate } from "@/utils/workspace-date";
 const LIST_PATH = "/review-cycles";
 const TABS = [
   { value: "overview", label: "Overview" },
-  { value: "participants", label: "Participants" },
+  // The address keeps its old value, so links to it still work.
+  { value: "participants", label: "Reviewees" },
   { value: "progress", label: "Progress" },
   { value: "results", label: "Results" },
   { value: "history", label: "History" },
@@ -34,6 +36,7 @@ type Tab = (typeof TABS)[number]["value"];
 
 /** A draft is cancelled from the wizard. A completed or cancelled cycle is final. */
 const CANCELLABLE: readonly ReviewCycleDetailDto["state"][] = ["scheduled", "active"];
+const ACTION_CLASS = "min-h-pms-touch rounded-pms-control";
 
 interface TabBodyProps {
   tab: Tab;
@@ -42,16 +45,24 @@ interface TabBodyProps {
   onReopen?: (target: ReopenTarget) => void;
   results: Omit<CycleResultsTabProps, "cycle">;
   history: readonly CycleHistoryEntryDto[] | null;
+  templateNames: Readonly<Record<string, string>> | null;
 }
 
-function TabBody({ tab, cycle, participants, onReopen, results, history }: TabBodyProps) {
+function TabBody({ tab, cycle, participants, onReopen, results, history, templateNames }: TabBodyProps) {
   switch (tab) {
     case "overview":
-      return <CycleOverview cycle={cycle} />;
+      return <CycleOverview cycle={cycle} participants={participants} />;
     case "participants":
-      return <CycleParticipantsTab participants={participants} listKey={`participants:${cycle.cycleId}`} />;
+      return (
+        <CycleParticipantsTab
+          participants={participants}
+          templates={cycle.participants}
+          templateNames={templateNames}
+          listKey={`participants:${cycle.cycleId}`}
+        />
+      );
     case "progress":
-      return <CycleProgressTab participants={participants} onReopen={onReopen} listKey={`progress:${cycle.cycleId}`} />;
+      return <CycleProgressTab cycle={cycle} participants={participants} onReopen={onReopen} listKey={`progress:${cycle.cycleId}`} />;
     case "results":
       return <CycleResultsTab cycle={cycle} {...results} />;
     case "history":
@@ -85,6 +96,10 @@ function ScheduleNotice({ activationDate, problems }: { activationDate: string |
 export interface CycleDetailsProps {
   cycle: ReviewCycleDetailDto;
   participants: readonly ReviewCycleParticipantDto[];
+  /** The calendar day in Manila, read on the server. */
+  today: string;
+  /** The names of the templates by id, or null when they could not be read. Read for the Reviewees tab. */
+  templateNames: Readonly<Record<string, string>> | null;
   /** The tab of the address. An unknown one opens the overview. */
   tab: string;
   onCancel: (input: { reason: string }) => Promise<{ message: string }>;
@@ -103,7 +118,7 @@ export interface CycleDetailsProps {
 
 /** One launched or finished cycle: its header, and its tabs. The tab lives in the address. */
 export function CycleDetails(props: CycleDetailsProps) {
-  const { history = [], cycle, participants, tab, results, problems, onCancel, onExtend, onReopen, onFinalize, onRelease, onUnschedule } =
+  const { history = [], cycle, participants, today, templateNames, tab, results, problems, onCancel, onExtend, onReopen, onFinalize, onRelease, onUnschedule } =
     props;
   const [isReturning, setIsReturning] = useState(false);
   const router = useRouter();
@@ -113,7 +128,6 @@ export function CycleDetails(props: CycleDetailsProps) {
   const [message, setMessage] = useState("");
   const [isPending, startTransition] = useTransition();
   const shown = TABS.find((item) => item.value === tab)?.value ?? "overview";
-  const period = `${formatWorkspaceDate(cycle.evaluationStart)} to ${formatWorkspaceDate(cycle.evaluationEnd)}`;
 
   const isOpen = isOpenToChanges(cycle);
 
@@ -136,75 +150,61 @@ export function CycleDetails(props: CycleDetailsProps) {
     run(() => onReopen({ assignmentId, reason }));
   }
 
-  return (
-    <div className="grid min-w-0 gap-4">
-      <BackLink href={LIST_PATH} label="Back to Cycles" />
-      {message && (
-        <Alert variant="destructive" role="alert">
-          <TriangleAlertIcon aria-hidden="true" />
-          <AlertDescription>{message}</AlertDescription>
-        </Alert>
+  const actions = (
+    <>
+      {cycle.state === "scheduled" && (
+        <Button type="button" variant="outline" className={ACTION_CLASS} disabled={isPending} onClick={() => setIsReturning(true)}>
+          Back to Draft
+        </Button>
       )}
-      <section className="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-pms-card border border-border bg-card p-4">
-        <div className="grid min-w-0 gap-1">
-          <h2 className="text-pms-section-title wrap-break-word">{cycle.name}</h2>
-          {cycle.description && (
-            <p className="max-w-pms-copy text-pms-body whitespace-pre-wrap wrap-break-word">{cycle.description}</p>
-          )}
-          <p className="text-pms-label text-muted-foreground">{`${REVIEW_TYPE_LABELS[cycle.reviewType]} · ${period}`}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <StatusBadge label={CYCLE_STATUS_LABELS[cycle.state]} tone={CYCLE_STATUS_TONES[cycle.state]} />
-          {cycle.state === "scheduled" && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-pms-touch rounded-pms-control"
-              disabled={isPending}
-              onClick={() => setIsReturning(true)}
-            >
-              Back to Draft
-            </Button>
-          )}
-          {isOpen && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-pms-touch rounded-pms-control"
-              disabled={isPending}
-              onClick={() => setIsExtending(true)}
-            >
-              Extend Deadlines
-            </Button>
-          )}
-          {CANCELLABLE.includes(cycle.state) && (
-            <Button
-              type="button"
-              variant="outline"
-              className="min-h-pms-touch rounded-pms-control"
-              disabled={isPending}
-              onClick={() => setIsCancelling(true)}
-            >
-              Cancel Cycle
-            </Button>
-          )}
-        </div>
-      </section>
-      {cycle.state === "scheduled" && <ScheduleNotice activationDate={cycle.activationDate} problems={problems} />}
-      <ListingTabs
-        label="Cycle sections"
-        tabs={TABS}
-        value={shown}
-        onChange={(next) => router.replace(`${LIST_PATH}/${cycle.cycleId}?tab=${next}`, { scroll: false })}
-      />
-      <TabBody
-        tab={shown}
-        cycle={cycle}
-        participants={participants}
-        onReopen={isOpen && !isPending ? setReopening : undefined}
-        history={history}
-        results={{ results, isPending, onFinalize: () => run(onFinalize), onRelease: (readers) => run(() => onRelease(readers)) }}
-      />
+      {isOpen && (
+        <Button type="button" variant="outline" className={ACTION_CLASS} disabled={isPending} onClick={() => setIsExtending(true)}>
+          Extend Deadlines
+        </Button>
+      )}
+      {CANCELLABLE.includes(cycle.state) && (
+        <Button type="button" variant="outline" className={ACTION_CLASS} disabled={isPending} onClick={() => setIsCancelling(true)}>
+          Cancel Cycle
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <div className="fade-reveal grid w-full min-w-0 content-start pinned:flex pinned:h-full pinned:flex-col">
+      <CycleDetailsHeader actions={CANCELLABLE.includes(cycle.state) || isOpen ? actions : undefined} />
+      <div className={`min-w-0 px-pms-gutter pb-pms-section pinned:pb-0 ${PINNED_STACK_CLASS}`}>
+        {/* As the wizard: on a tall screen the card and the tabs stay, and the tab scrolls. */}
+        <PinnedBody label="Cycle details" resetKey={shown} className="grid content-start gap-4 tall:flex tall:flex-col tall:overflow-hidden tall:pb-0">
+          <div className="grid min-w-0 gap-4 pt-4 tall:shrink-0">
+            {message && (
+              <Alert variant="destructive" role="alert">
+                <TriangleAlertIcon aria-hidden="true" />
+                <AlertDescription>{message}</AlertDescription>
+              </Alert>
+            )}
+            <CycleSummaryCard cycle={cycle} participants={participants} today={today} />
+            {cycle.state === "scheduled" && <ScheduleNotice activationDate={cycle.activationDate} problems={problems} />}
+            <ListingTabs
+              label="Cycle sections"
+              tabs={TABS}
+              value={shown}
+              onChange={(next) => router.replace(`${LIST_PATH}/${cycle.cycleId}?tab=${next}`, { scroll: false })}
+            />
+          </div>
+          <div key={shown} data-slot="pinned-body" className="min-w-0 tall:relative tall:min-h-0 tall:flex-1 tall:overflow-y-auto tall:pb-6">
+            <TabBody
+              tab={shown}
+              cycle={cycle}
+              participants={participants}
+              templateNames={templateNames}
+              onReopen={isOpen && !isPending ? setReopening : undefined}
+              history={history}
+              results={{ results, isPending, onFinalize: () => run(onFinalize), onRelease: (readers) => run(() => onRelease(readers)) }}
+            />
+          </div>
+        </PinnedBody>
+      </div>
       <ConfirmationDialog
         open={isReturning}
         title="Return this cycle to draft?"

@@ -12,6 +12,7 @@ import { DataTable, type SortDirection } from "@/components/organisms/data-table
 import { useListMemory } from "@/components/organisms/list-memory";
 import { PINNED_STACK_CLASS } from "@/constants/pinned-layout";
 import { sortByDate } from "@/utils/sort-by-date";
+import { sortByValue } from "@/utils/sort-by-value";
 
 const PAGE_SIZES = [10, 20, 50] as const;
 
@@ -19,6 +20,7 @@ export interface TableFilter<Row> {
   id: string;
   label: string;
   allLabel: string;
+  icon?: ReactNode;
   options: readonly { value: string; label: string }[];
   matches: (row: Row, value: string) => boolean;
 }
@@ -46,11 +48,16 @@ interface FilteredTableProps<Row> {
   rows: readonly Row[];
   columns: ComponentProps<typeof DataTable<Row>>["columns"];
   getRowId: (row: Row) => string;
+  density?: ComponentProps<typeof DataTable<Row>>["density"];
+  /** A box on each row, and one in the heading for the rows of the page. */
+  selection?: ComponentProps<typeof DataTable<Row>>["selection"];
   /** The words that the search looks in. */
   searchText: (row: Row) => string;
   filters: readonly TableFilter<Row>[];
   /** The date columns that sort, by column id. The rows keep their order until one is chosen. */
   sortDates?: Readonly<Record<string, (row: Row) => string | null>>;
+  /** The other columns that sort, by column id: a text or a number of each row. */
+  sortValues?: Readonly<Record<string, (row: Row) => string | number | null>>;
   /** Tabs above the filters. The first one is open. */
   tabs?: readonly [TableTab<Row>, ...TableTab<Row>[]];
   /** What stands over the filters, under the tabs. */
@@ -80,8 +87,11 @@ export function FilteredTable<Row>(props: FilteredTableProps<Row>) {
       filters.every((filter) => valueOf(filter.id) === FILTER_ALL || filter.matches(row, valueOf(filter.id))),
   );
   const dateOf = sort && props.sortDates?.[sort.columnId];
-  const ordered = dateOf ? sortByDate(matching, dateOf, sort.direction) : matching;
-  const sortable = (column: (typeof props.columns)[number]) => ({ ...column, sortable: column.id in (props.sortDates ?? {}) });
+  const valueFor = sort && props.sortValues?.[sort.columnId];
+  const byValue = valueFor ? sortByValue(matching, valueFor, sort.direction) : matching;
+  const ordered = dateOf ? sortByDate(matching, dateOf, sort.direction) : byValue;
+  const sortableIds = new Set([...Object.keys(props.sortDates ?? {}), ...Object.keys(props.sortValues ?? {})]);
+  const sortable = (column: (typeof props.columns)[number]) => ({ ...column, sortable: sortableIds.has(column.id) });
   const [leading, ...others] = props.columns;
   const currentPage = Math.min(page, Math.max(1, Math.ceil(matching.length / pageSize)));
   const first = (currentPage - 1) * pageSize;
@@ -96,10 +106,11 @@ export function FilteredTable<Row>(props: FilteredTableProps<Row>) {
         searchLabel="Search"
         searchValue={query}
         onSearchChange={(value) => change({ query: value, page: 1 })}
-        filters={filters.map(({ id, label, allLabel, options }) => ({
+        filters={filters.map(({ id, label, allLabel, icon, options }) => ({
           id,
           label,
           allLabel,
+          icon,
           options,
           value: valueOf(id),
           onChange: (value: string) => change({ chosen: { ...chosen, [id]: value }, page: 1 }),
@@ -125,13 +136,15 @@ export function FilteredTable<Row>(props: FilteredTableProps<Row>) {
           rows={ordered.slice(first, first + pageSize)}
           columns={[sortable(leading), ...others.map(sortable)]}
           sort={
-            props.sortDates && {
+            sortableIds.size === 0 ? undefined : {
               columnId: sort?.columnId ?? null,
               direction: sort?.direction ?? "asc",
               onChange: (columnId, direction) => change({ sort: { columnId, direction }, page: 1 }),
             }
           }
           getRowId={props.getRowId}
+          selection={props.selection}
+          density={props.density}
           emptyMessage={isFiltered ? props.noMatchMessage : props.emptyMessage}
           emptyState={
             isNarrowed ? (

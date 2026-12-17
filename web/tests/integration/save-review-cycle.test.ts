@@ -18,12 +18,14 @@ vi.mock("next/navigation", () => ({
 
 const postCreateReviewCycle = vi.fn();
 const putUpdateReviewCycle = vi.fn();
+const postLaunchReviewCycle = vi.fn();
 vi.mock("@/features/review-cycles/api/review-cycle-requests", () => ({
   postCreateReviewCycle: (...args: unknown[]) => postCreateReviewCycle(...args),
   putUpdateReviewCycle: (...args: unknown[]) => putUpdateReviewCycle(...args),
+  postLaunchReviewCycle: (...args: unknown[]) => postLaunchReviewCycle(...args),
 }));
 
-import { createReviewCycle, updateReviewCycle } from "@/features/review-cycles/services/save-review-cycle";
+import { createAndLaunchReviewCycle, createReviewCycle, updateReviewCycle } from "@/features/review-cycles/services/save-review-cycle";
 
 const BODY = {
   name: "CY2027-Q1",
@@ -53,6 +55,7 @@ beforeEach(() => {
   cookieGet.mockReset().mockReturnValue({ value: "token" });
   postCreateReviewCycle.mockReset();
   putUpdateReviewCycle.mockReset();
+  postLaunchReviewCycle.mockReset();
 });
 
 describe("createReviewCycle", () => {
@@ -161,5 +164,46 @@ describe("updateReviewCycle", () => {
 
     putUpdateReviewCycle.mockRejectedValue(new Error("connect ECONNREFUSED http://secret:4000"));
     expect(await updateReviewCycle(CYCLE_ID, BODY)).toEqual({ message: "The cycle could not be saved. Try again." });
+  });
+});
+
+describe("createAndLaunchReviewCycle", () => {
+  const CYCLE_ID = "7d47ea3a-ec86-4120-abde-c13b7b14dbf4";
+  const created = () => postCreateReviewCycle.mockResolvedValue({ status: 201, data: { cycleId: CYCLE_ID } });
+
+  it("saves the draft, launches that cycle, and goes to the register with a launched flag", async () => {
+    created();
+    postLaunchReviewCycle.mockResolvedValue({ status: 200, data: {} });
+
+    const target = await redirectTarget(createAndLaunchReviewCycle(BODY));
+
+    expect(postLaunchReviewCycle).toHaveBeenCalledWith("token", CYCLE_ID);
+    expect(target).toBe("/review-cycles?saved=launched");
+  });
+
+  it.each([403, 409, 422, 500])("opens the saved draft when the launch is refused with a %s, with no words in the address", async (status) => {
+    created();
+    postLaunchReviewCycle.mockResolvedValue({ status, data: {} });
+
+    expect(await redirectTarget(createAndLaunchReviewCycle(BODY))).toBe(`/review-cycles/${CYCLE_ID}/edit?launch=refused`);
+  });
+
+  it("launches nothing when the save is refused, and says why", async () => {
+    postCreateReviewCycle.mockResolvedValue({ status: 403, data: {} });
+
+    expect(await createAndLaunchReviewCycle(BODY)).toEqual({ message: "Only HR administrators can create review cycles." });
+    expect(postLaunchReviewCycle).not.toHaveBeenCalled();
+  });
+
+  it("checks the body again, and sends nothing when it breaks the shared rules", async () => {
+    expect((await createAndLaunchReviewCycle({ ...BODY, name: "   " })).message).toBeTruthy();
+    expect(postCreateReviewCycle).not.toHaveBeenCalled();
+  });
+
+  it("goes to the register when the draft is saved and its id cannot be read, so it is not saved twice", async () => {
+    postCreateReviewCycle.mockResolvedValue({ status: 201, data: {} });
+
+    expect(await redirectTarget(createAndLaunchReviewCycle(BODY))).toBe("/review-cycles?saved=draft");
+    expect(postLaunchReviewCycle).not.toHaveBeenCalled();
   });
 });

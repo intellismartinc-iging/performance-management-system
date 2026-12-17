@@ -100,6 +100,16 @@ function Behavior({ behavior }: { behavior: ResultBehaviorDto }) {
 export function ResultDetails({ result }: { result: ResultDetailDto }) {
   const components = performanceComponents(result);
 
+  if (result.isPartial) {
+    return (
+      <div className="grid min-w-0 gap-4">
+        <ResultSummary result={result} />
+        <Muted>You can view the assessments released to you. Whole-result scores are unavailable with partial access.</Muted>
+        {result.behavioral && <Behavior behavior={result.behavioral} />}
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-w-0 gap-4">
       <ResultSummary result={result} />

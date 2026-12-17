@@ -1,88 +1,52 @@
 "use client";
 
-import type { ReviewCycleParticipantDto } from "@pms/shared-types";
+import type { ReviewCycleDetailDto, ReviewCycleParticipantDto } from "@pms/shared-types";
 
-import { StatusBadge } from "@/components/atoms/status-badge";
-import { PersonCell } from "@/components/molecules/person-cell";
-import { EVALUATION_STATUS_LABELS, EVALUATION_STATUS_TONES, EVALUATOR_TYPE_LABELS } from "@/constants/domain-labels";
 import { FilteredTable } from "@/components/organisms/filtered-table";
-import { countWork, participantState } from "@/features/review-cycles/services/cycle-progress";
-import { matchesStatus, STATUS_FILTER_OPTIONS } from "@/features/review-cycles/services/status-filter";
+import { peopleFilters } from "@/features/review-cycles/services/people-filters";
+import { evaluatorCountOf } from "@/features/review-cycles/services/stage-status";
 
-/** Who takes part, who answers each stage, and how far each person is. */
-export function CycleParticipantsTab({ participants, listKey }: { participants: readonly ReviewCycleParticipantDto[]; listKey?: string }) {
-  const departments = [...new Set(participants.flatMap((person) => person.department ?? []))].sort();
+interface CycleParticipantsTabProps {
+  participants: readonly ReviewCycleParticipantDto[];
+  /** The templates that the cycle froze for each participant. */
+  templates: ReviewCycleDetailDto["participants"];
+  /** The names of the templates by id, or null when they could not be read. */
+  templateNames: Readonly<Record<string, string>> | null;
+  /** What the list keeps its state under: one cycle. */
+  listKey?: string;
+}
+
+/** The people who are reviewed, what each is reviewed with, and how many people assess them. */
+export function CycleParticipantsTab({ participants, templates, templateNames, listKey }: CycleParticipantsTabProps) {
+  const chosen = new Map(templates.map((template) => [template.participantId, template]));
+
+  function nameOf(templateId: string | null | undefined): string {
+    if (!templateId) return "Not set";
+    return templateNames ? (templateNames[templateId] ?? "Not set") : "Could not be loaded";
+  }
 
   return (
     <FilteredTable
-      caption="Participants of the cycle"
+      caption="Reviewees of the cycle"
       listKey={listKey}
+      density="compact"
       rows={participants}
       getRowId={(person) => person.participantId}
       searchText={(person) => person.name}
-      emptyMessage="This cycle has no participants."
-      noMatchMessage="No participants match these filters."
-      filters={[
-        {
-          id: "department",
-          label: "Department",
-          allLabel: "All departments",
-          options: departments.map((department) => ({ value: department, label: department })),
-          matches: (person, value) => person.department === value,
-        },
-        {
-          id: "status",
-          label: "Status",
-          allLabel: "All Statuses",
-          options: STATUS_FILTER_OPTIONS,
-          // Late work is any late assignment. The other statuses are the one of the person.
-          matches: (person, value) =>
-            matchesStatus(
-              { state: participantState(person.assignments), isOverdue: person.assignments.some((work) => work.isOverdue) },
-              value,
-            ),
-        },
-      ]}
+      emptyMessage="This cycle has no reviewees."
+      noMatchMessage="No reviewees match these filters."
+      filters={peopleFilters(participants, (person) => person)}
       columns={[
-        {
-          id: "employee",
-          heading: "Employee",
-          renderCell: (person) => <PersonCell name={person.name} subtitle={person.position ?? undefined} />,
-        },
+        { id: "name", heading: "Reviewee", renderCell: (person) => <span className="font-semibold">{person.name}</span> },
         { id: "department", heading: "Department", renderCell: (person) => person.department ?? "Not set" },
+        { id: "position", heading: "Position", renderCell: (person) => person.position ?? "No position" },
+        { id: "kpi", heading: "KPI Goal Template", renderCell: (person) => nameOf(chosen.get(person.participantId)?.kpiTemplateId) },
         {
-          id: "evaluators",
-          heading: "Assigned Evaluators",
-          renderCell: (person) =>
-            person.assignments.length === 0 ? (
-              "None yet"
-            ) : (
-              <ul className="grid">
-                {person.assignments.map((work) => (
-                  <li key={work.assignmentId}>
-                    {EVALUATOR_TYPE_LABELS[work.perspective]}: {work.evaluatorName}
-                  </li>
-                ))}
-              </ul>
-            ),
+          id: "behavioral",
+          heading: "Behavioral Template",
+          renderCell: (person) => nameOf(chosen.get(person.participantId)?.behavioralTemplateId),
         },
-        {
-          id: "completed",
-          heading: "Completed",
-          renderCell: (person) => {
-            const { completed, total } = countWork(person.assignments);
-            return <span className="tabular-nums">{`${completed} / ${total}`}</span>;
-          },
-        },
-        { id: "pending", heading: "Pending", renderCell: (person) => countWork(person.assignments).pending },
-        {
-          id: "status",
-          heading: "Status",
-          renderCell: (person) => {
-            const state = participantState(person.assignments);
-            return <StatusBadge label={EVALUATION_STATUS_LABELS[state]} tone={EVALUATION_STATUS_TONES[state]} />;
-          },
-        },
+        { id: "evaluators", heading: "Evaluators", renderCell: (person) => evaluatorCountOf(person.assignments) || "Not assigned yet" },
       ]}
     />
   );

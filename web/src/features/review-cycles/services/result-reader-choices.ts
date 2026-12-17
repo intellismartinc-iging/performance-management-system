@@ -5,4 +5,3 @@ export const RESULT_READERS = [
 ] as const;
 
 /** What the wizard offers: the readers of the results, and whether later reviewers read earlier answers (D5). */
-export const CYCLE_READERS = [...RESULT_READERS, { field: "earlierAnswersVisible", label: "Reviewers read the answers of earlier stages" }] as const;

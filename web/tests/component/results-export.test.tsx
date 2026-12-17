@@ -90,6 +90,35 @@ describe("ResultsTable, list and export (PRD 9.9)", () => {
     expect(screen.getAllByRole("row")).toHaveLength(8);
   });
 
+  it("shows the scores of one cycle with their scale, the level of the overall one, and no action column", () => {
+    render(<ResultsTable caption="Results" rows={[ROWS[0]!]} context="department" emptyMessage="None." />);
+
+    expect(screen.getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Reviewee",
+      "Department",
+      "Position",
+      "KPI Goal Score",
+      "Behavioral Score",
+      "Overall Rating",
+    ]);
+    expect(screen.getByRole("link", { name: "Person 1" })).toHaveAttribute("href", `/reviews/results/${ROWS[0]!.participantId}?from=cycle`);
+    expect(screen.getByText("4.10")).toBeTruthy();
+    expect(screen.getByText("Not rated")).toBeTruthy();
+    const pill = screen.getByText("4.51").closest('[data-slot="badge"]')!;
+    expect(pill).toHaveTextContent("Above Target");
+    expect(pill).toHaveClass("bg-(--pms-review-complete-surface)");
+  });
+
+  it("filters the results of one cycle by position", async () => {
+    const user = userEvent.setup();
+    render(<ResultsTable caption="Results" rows={[ROWS[0]!, row(2, { position: "Designer" })]} context="department" emptyMessage="None." />);
+
+    await user.click(screen.getByRole("combobox", { name: /position/i }));
+    await user.click(await screen.findByRole("option", { name: "Designer" }));
+
+    expect(screen.getAllByRole("row")).toHaveLength(2);
+  });
+
   it("offers no export when nothing is listed", async () => {
     render(<ResultsTable caption="Results" rows={ROWS} context="cycle" emptyMessage="None." />);
 

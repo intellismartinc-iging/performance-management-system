@@ -153,7 +153,7 @@ Changes from Figma, for the designer to confirm:
 
 #### Rows and pinned pages
 
-A table cell is padded 12 px above and below. A link in a row spreads its invisible area over the whole row (`constants/table-name-link.ts`; the row is the positioned parent), so a click anywhere in the row opens it and the row is as tall as its text. A button in the same row sits above it (`relative z-10`). The Review Cycles register writes its progress as one line of counts over the bar.
+A table cell is padded 12 px above and below. A link in a row spreads its invisible area over the whole row (`constants/table-name-link.ts`; the row is the positioned parent), so a click anywhere in the row opens it and the row is as tall as its text. A button in the same row sits above it (`relative z-10`). The Review Cycles register writes its progress as one line, "5 of 10 submitted" with the percent at its end, over the bar.
 
 | Variant (`globals.css`) | Where it holds | What it does |
 | --- | --- | --- |
@@ -161,6 +161,44 @@ A table cell is padded 12 px above and below. A link in a row spreads its invisi
 | `split` | 1280 px wide and 640 px high | Assessment Details: the header and Review Progress stay, and the review scrolls |
 
 Below those sizes the whole page scrolls, so a phone, a short window, and 200% zoom lose no content. Between the two, the header of Assessment Details sticks, and the scroller keeps a 10rem scroll padding so that a focused control stays below it. A scroll box is `relative`: a hidden label left to the page stretches it and makes a second scrollbar. A page change shows the new rows from the top.
+
+#### Cycle wizard frame (2026-12-16)
+
+Create and Edit Review Cycle have three boxes: a header (the back link, the title, a hairline, the stepper), the step, and a footer. Under `pinned` the header and the footer stay and the step scrolls; below it the page scrolls and the footer sticks at the bottom. The custom variant `tall` (768 px wide and 784 px high, `globals.css`) also keeps the card of the step in place: the wizard and Cycle Details use it, and `pinned` is unchanged. With the card in place the step keeps 39.5 percent of a 1440 by 790 screen (measured on 2026-12-16), a little under the 40 percent that the plan asked for, so that this common laptop size keeps the card. Lower screens let the card scroll with the step.
+
+| Part | Rule |
+| --- | --- |
+| Stepper (`molecules/stepper.tsx`) | Five equal boxes with a line between. Current: `primary` border, the blue tone surface, the ink of a tint (`--pms-ink-on-tint`, so it reads in dark). Done: the green tone and a check, with "(completed)" for readers. Else: `muted`, disabled beyond the furthest step. Done means before the furthest step and no field of it refused by the shared schema. A stepper narrower than 56rem (a container query, so the sidebar counts) shows numbers only |
+| Step card (`molecules/step-card.tsx`) | "Step n of 5", the title (`h2`, `text-pms-card-title`), one sentence in `--pms-subtitle` |
+| Footer | Back at the start. At the end Save as Draft and Continue; on the last step Cancel Cycle, Save as Draft, Schedule Cycle, Launch Cycle. A new cycle: Save as Draft, Launch Cycle |
+| Focus | A refused step takes the focus to its first wrong field. A new step takes it to the title of its card. The first render takes none |
+| Card of a step (`wizard-section.tsx`) | A box in the look of the step card around a `fieldset`: a bold `text-pms-card-title` legend, an optional line, the fields. The border is on the box, because a browser draws the legend of a bordered fieldset on its border. Dates are the native date inputs of the browser |
+| Empty field | An empty date says "This field is required.", as the other empty fields do |
+| Select Reviewees (step 2) | A `FilteredTable`: search, All Departments, All Positions, then the table card with its pager. A status line says "N selected", also at none, so the table does not move. The box in the heading takes the rows of the current page and keeps the choices of other pages |
+| Table selection (`data-table.tsx`) | Each box is 44 px to touch. On a phone the box of the heading says "Select all". With some rows selected it shows a dash, not a check (`ui/checkbox.tsx`) |
+| Evaluation Setup (step 3) | Three numbered cards (`wizard-section.tsx` with `number`, and `action` at the end of the header, outside the legend). Two component boxes, chosen: `primary` border and the blue tone surface with the ink of a tint. One percent field for each chosen component, read only at 100 when it is alone. One card for each position of the reviewees, "No position" last |
+| Position card | `muted` fill. Two selects with a required mark, each with Preview Template (a new tab). Side by side only where the card is 56rem wide or more (a container query, so the sidebar counts). A long template name wraps: its version stands at the end. A select with nothing to choose is disabled, and a line says why |
+| Pager in the wizard | A new page shows from its top: the pager scrolls every `data-slot="pinned-body"` around it, and the box of the step that scrolls on a high screen carries that mark |
+| Assessment Workflow (step 4) | A header card, then one card per stage (`stage-card.tsx`) in the order the stages unlock: Self, Manager, Peer, Upward, HR. The number is the place among the stages that run. Self, Manager, HR: a "Required" pill. Peer, Upward: a checkbox, and a `primary` border when chosen. "Evaluation Content" lists what the stage answers: peers and direct reports never the goals |
+| Assessment Visibility | A table in workflow order with Employee and Manager checkboxes and a checked, read-only HR Manager column. A single earlier-answers switch follows the table. Review & Launch and the matrix-backed release confirmation reuse the read-only table. On narrow screens the headers and row labels wrap. The matrix governs access after release |
+| Review & Launch (step 5) | "Before launch" first, then four numbered read-only cards: Cycle Details (capital labels), Selected Reviewees (the table of step 2 without boxes, its own search and filters), Evaluation Setup, Assessment Workflow & Visibility Rules. Nothing on the step is a field or reads as wrong. A chosen box that cannot change is gray (`READ_ONLY_BOX_CLASS`) |
+| Review Cycles register | No tabs (the designer, 2026-12-15): the status select lists every status. Filters: All Review Types, All Dates (a calendar icon), All Cycle Status. Every heading sorts; Status sorts by the life of a cycle. A period reads "Jul 1 - Sep 30, 2026" (`formatPeriod`). A cycle with no assessment says "No assessments yet" |
+| PIP register | Staff list, with no count cards (the designer, 2026-12-15). Every heading sorts: Weekly Progress by the assessed share, Period by the start day, Status by the life of a plan; a plan with no week or no period stays last. A period reads "Nov 27 - Dec 10, 2026" (`formatPeriod`). Compact, with Plan, Enrollment, and Period free to wrap: it fits at 1440 and 1280 px beside the sidebar, also with long values (2026-12-16) |
+| Pager in the middle of a long page | Inside `data-page-anchor`, a page change shows the top of that element, not the top of the step |
+| Peer block and dialog | In the peer card, a `muted` box: the initials of configured reviewees, a status line, Assign Peers per Employee, Auto-assign random peers, Anonymity Minimum. The dialog (`sm:max-w-3xl`, head and footer of the other dialogs) has one card per reviewee and one open panel. Pills: neutral with none, blue while short, green when the quota is met. The focus stays in the card after an assign or a remove |
+
+#### Cycle Details (2026-12-16)
+
+The frame of the wizard: a header (back link, "Cycle Details", its line, the actions, a hairline) that stays, then the summary card, the tabs, and the tab. Under `tall` the card and the tabs stay too and the tab scrolls; a tab starts at its top.
+
+| Part | Rule |
+| --- | --- |
+| Summary card | Name, then review type, period, reviewees, days left or "Starts in", and the status pill; at the end "X of Y assessments submitted", the percent in `--pms-link`, and a 10 px bar. With no assessment a line in place of the bar |
+| Overview | Four count cards with an icon tile (`MetricCard` `icon`): blue, green, violet for Submitted, gray. Then "Cycle Information" |
+| Progress | A reviewee against each stage: the pill (Overdue when late) and "x of y submitted" (not for Self). When a review is submitted or completed, the pill opens its menu and keeps a 44 px hit area. The menu preserves review numbers and offers reopening for submitted reviews when the cycle allows it. Peer and upward reviews name nobody. "Not applicable" for a stage with no review for a person |
+| Results | Scores as "4.20 / 5" with the scale smaller; the overall rating is a pill in the color of its level (green, blue, violet, yellow, red from 5 down) with the level name for readers |
+
+A table with many columns takes `density="compact"` on `DataTable`: from the small breakpoint up, 12 px at the sides of a cell and headings that may wrap. The register, the PIP register, Reviewees, Progress, and the results of a cycle use it. The register fits beside the sidebar at 1280 px and more. The Progress matrix with four stages fits at 1440 px and scrolls sideways at 1280 px (1044 px in 932, measured 2026-12-16); five stages are wider.
 
 #### Behavioral template builder, saved toasts, and the leave dialog
 
@@ -190,7 +228,7 @@ The header reads "Review Details" with the assessment and the employee under it.
 | Card title | `text-pms-card-title`: 16 px, 600. Names, values, section and question titles 14 px, 600. Labels 13 px, the smallest size |
 | Facts | One row from 42rem of card: each fact is as wide as its content plus an equal share of the rest, and starts at the left of that width, 16 px after its divider, not centered (designer, 2026-12-04) |
 | Stages | Equal columns with the arrow in the middle of the gap. Two or three stages in a row from 36rem; four or five in two columns until 42rem, then in a row, with the mark over the words until 64rem. A check on a finished stage and its number on any other; an outline status on the open stage, a lock on a locked one |
-| Stage tones (2026-12-15) | A card takes the family of its status (2.5), as a light wash of the accent (`--pms-review-*-accent` at 10 percent, border at 40): Submitted violet, Completed blue, Not Started and Locked gray. In Progress has no wash, because its pale badge would vanish into one: a white card with the blue border `--pms-stage-active-border` (the border marks where the review stands, not the status) and a blue mark. The cards and the lists share one map (`EVALUATION_STATUS_TONES`). The active stage is where the work stands: the first stage that is not submitted, or the last one when all are. It does not follow the review that is open (that may be a locked one). It has a blue mark and `aria-current="step"`; its card is the primary color, except in progress, which keeps the white card and the blue border |
+| Stage tones (2026-12-15) | A card takes the family of its status (2.5), as a light wash of the accent (`--pms-review-*-accent` at 10 percent, border at 40): Submitted violet, Completed blue, Not Started and Locked gray. In Progress has no wash, because its pale badge would vanish into one: a white card with the blue border `--pms-stage-active-border` (the border marks where the review stands, not the status) and a blue mark. The cards and the lists share one map (`EVALUATION_STATUS_TONES`). The active stage is the review that is open (2026-12-16), found by the perspective of the page for a peer or upward review. A locked review has nothing to work on: then it is where the work stands, the first stage that is not submitted, or the last one when all are. It has a blue mark and `aria-current="step"`; its card takes a `primary` wash at 10 percent, a `primary` border, and a 1 px ring, so it stands out among finished blue cards. In progress keeps the white card and the blue border |
 | Stage links | A card that the API gives a review id opens it (`GuardedLink`); the review that is open, a locked stage, an anonymous group, and a card with no id are not links. A move away from unsaved answers asks first, as Back does |
 | Questions | One open section. Ratings in one row of equal tiles from 32rem, in two or three columns below |
 | Goals table | Its own gray header and 20 px cell padding; the other tables keep their compact rows |
@@ -324,13 +362,13 @@ A component names a tone by its meaning, and the tone takes one family of the do
 | --- | --- | --- | --- | --- |
 | `neutral` | gray | `#627288` (4.56) | Draft, Not Started, Locked, Pending, Excluded, Inactive | |
 | `queued` | violet | `#8255CE` (4.63) | Scheduled, Submitted | Responded, Awaiting Assessment |
-| `assigned` | green | `#04835B` (4.53) | Assigned, Issued | Active employee |
+| `assigned` | green | `#04835B` (4.53) | Assigned, Issued | Active employee; Active cycle (user, 2026-12-16, after the register of the design) |
 | `complete` | blue | `#1F74C1` (4.54) | Completed, Published, Verified, Overridden | Closed notice, Target Met, Covered, Current Version |
 | `alert` | red | `#D82525` (4.56) | Overdue, Cancelled, Not Met | Missed Update, Blocked |
-| `active` | yellow | `#AE5F05` (4.56) | In Progress, Unaddressed, Pending Approval | Active cycle, plan, and goal; Awaiting Planning; Waiting for you; Unanswered |
+| `active` | yellow | `#AE5F05` (4.56) | In Progress, Unaddressed, Pending Approval | Active plan and goal; Awaiting Planning; Waiting for you; Unanswered |
 | `returned` | orange | `#B55816` (4.52) | Returned, Completed With Exclusions | |
 
-The maps of status to tone are in `src/constants/domain-labels.ts`, and the class maps in `src/constants/review-tones.ts`. Green has no chart color in the document and no chart draws it: its accent is the text color. In the review status chart, Not Started and Locked are both gray, as the document says: the legend and the counts tell them apart.
+The maps of status to tone are in `src/constants/domain-labels.ts`, and the class maps in `src/constants/review-tones.ts`. Green has no chart color in the document and no chart draws it: its accent is the text color. Two statuses of one family in one chart are kept apart by a gap between the slices (2 degrees, `donut-chart.tsx`), and the legend tells them apart by shape as well as color. In the review status chart Not Started and Locked are both gray, because the document says so (the user asked, 2026-12-15): Locked has a lock in the legend and in the tooltip. A slice of zero is not handed to the ring: the animation of Recharts would give it a gap too.
 
 ### 2.6 Theme switch (`colors.css`)
 
@@ -473,7 +511,6 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | Sidebar group arrow | One `chevron-right` that turns 90 degrees over `--pms-motion-disclosure`, in step with its panel |
 | History panel (desktop) | Fades and slides in 8 px over `--pms-motion-disclosure`. It closes at once, and the page takes the room back at once |
 | Stage card that opens a review | The border eases over `--pms-motion-feedback` |
-| PIP summary cards | The hover of a dashboard card, and the count from 0 |
 | No motion, on purpose | Sidebar row hover, table sort, filter and paging, tab content, staggered rows, anything started from the keyboard, a lift of a card that is not a button |
 
 ### Dashboard data motion (2026-12-10)
@@ -483,7 +520,7 @@ One thin scrollbar for every scroll box (`surfaces.css`): a 6 px round thumb in 
 | One signature | The numbers count from 0 (`CountUp`, utility `count-up`, CSS alone), the charts draw, and the progress bars grow (`bar-grow`) together, over `--pms-motion-data`. `constants/motion.ts` holds the same number for Recharts. Reduced motion shows the end state at once (Recharts reads the setting itself) |
 | Coming back | Next keeps a left page alive, which would keep a drawn chart: `useRedrawKey` mounts the chart anew, so it draws again like the numbers. Seen in the browser on 2026-12-10 with the pane on screen |
 | Card hover | `constants/card-motion.ts`, over `--pms-motion-tooltip`: a ring in `--primary` and `shadow-pms-float`. Nothing moves and no dashboard card is a link (the user, 2026-12-10) |
-| Chart colors | The existing review tones; Not Started takes `--pms-divider`, about 1.3 to 1 on a light panel, so its word and count carry the meaning. The colors of the design images wait for the designer |
+| Chart colors | The existing review tones (2.5). Not Started and Locked share the gray one. The colors of the design images wait for the designer |
 | Bar names | Set on the axis (`--muted-foreground`): `ui/chart.tsx` styles a class that Recharts 3 no longer puts on a tick |
 
 ### Dashboard layout (2026-12-10)
@@ -607,7 +644,7 @@ Reusable components that carry these tokens, in `src/components/`:
 - Below 640 px `DataTable` stacks each row. It states the table roles, and each cell carries its column name, hidden from assistive technology.
 - The sidebar logo is drawn as shapes (`components/atoms/brand-logo.tsx`, see Sidebar logo). The PNG files in `public/logo/` are no longer used by the sidebar. A vector file from the designer replaces the traced paths.
 - Atoms: `StatusBadge`, `ProgressCell`, `CountUp`.
-- Molecules: `PageHeader`, `BackLink`, `MetricCard`, `SectionCard`, `FactsCard`, `ListingToolbar`, `FilterBar`, `ListingTabs`, `ListingPagination`, `FormField`, `FormSelect`, `FormSection`, `ErrorSummary`, `DateField`, `PersonCell`, `Stepper`, `DefinitionGrid`, `ReasonDialog`, `ConfirmationDialog`, `UnsavedChangesDialog`, `ThemeToggle`, `TableCard`, `NoMatches`.
+- Molecules: `PageHeader`, `BackLink`, `MetricCard`, `SectionCard`, `FactsCard`, `ListingToolbar`, `FilterBar`, `ListingTabs`, `ListingPagination`, `FormField`, `FormSelect`, `FormSection`, `ErrorSummary`, `DateField`, `PersonCell`, `Stepper`, `StepCard`, `DefinitionGrid`, `ReasonDialog`, `ConfirmationDialog`, `UnsavedChangesDialog`, `ThemeToggle`, `TableCard`, `NoMatches`.
 - Organisms: `DataTable`, `FilteredTable`, `BarChart`, `DonutChart`, `HistoryPanel`, `NotFoundState`, `ErrorState`.
 - Templates: `ListingPageTemplate`, `FormPageTemplate`, `PageFrame`.
 - Results (2026-12-15): the list has a way back to Reviews, one toolbar row (the search, the filters "All Review Cycles" and "All Departments", and Export Results at the end, which saves the filtered rows), and the table. One result (Employee Evaluation Results) follows Review Details: the way back over the heading, a facts card (`FactsCard`, shared with Review Details), three metric cards (the overall rating and each component with its weight, each with a line under its number so that none stands half empty), and a `SectionCard` with an icon for each part. The written feedback is grouped by who wrote it: the person and the kind of review over their answers, and over each answer its question, with the answer in a surface of its own. The `Message` component of shadcn (chat bubbles with an avatar, a header, and sides) was not used: these answers are not a conversation. No data, wording, or anonymity rule changed. The designer has no pictures of these two pages: the layout follows Reviews and Review Details.

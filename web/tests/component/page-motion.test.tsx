@@ -9,7 +9,6 @@ import { ListingPageTemplate } from "@/components/templates/listing-page-templat
 import { PageFrame } from "@/components/templates/page-frame";
 import { ChartContainer, ChartTooltipContent } from "@/components/ui/chart";
 import { FilesPageFrame } from "@/features/employee-files/components/files-page-frame";
-import { StaffPlanList } from "@/features/pip/components/staff-plan-list";
 
 import { ReviewFrame } from "@/app/(workspace)/reviews/[assignment-id]/review-frame";
 
@@ -130,17 +129,6 @@ describe("content taking its place", () => {
 });
 
 describe("small touches", () => {
-  it("counts up the PIP summary cards and lifts them as the dashboard does", () => {
-    render(<StaffPlanList plans={[]} names={new Map()} />);
-    const terms = screen.getAllByRole("term");
-
-    expect(terms).toHaveLength(4);
-    for (const term of terms) {
-      expect(term.closest('[data-slot="card"]')).toHaveClass("hover:ring-primary", "transition-shadow");
-      expect(term.nextElementSibling!.querySelector(".count-up")).not.toBeNull();
-    }
-  });
-
   it("eases the border of a stage card that opens a review", () => {
     expect(source("features/review-cycles/components/review-assessment-header.tsx")).toContain(
       "${cardClass} transition-colors duration-(--pms-motion-feedback) hover:border-primary",

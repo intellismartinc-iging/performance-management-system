@@ -1,23 +1,20 @@
 "use client";
 
+import { useState } from "react";
 import type { ReviewCycleOptionsDto } from "@pms/shared-types";
-import { DataTable } from "@/components/organisms/data-table";
-import { FormSelect } from "@/components/molecules/form-select";
-import { matchKpi } from "@/features/review-cycles/services/cycle-draft";
 
-export interface TemplateChoices {
-  /** A KPI template that HR chose for one employee, by employee id. */
-  kpiChoices: Record<string, string>;
-  behavioralDefaultId: string;
-  /** A behavioral template for one position, by position text. */
-  behavioralOverrides: Record<string, string>;
-}
-
-type Employee = ReviewCycleOptionsDto["employees"][number];
+import { SearchField } from "@/components/molecules/search-field";
+import { PositionTemplateCard } from "@/features/review-cycles/components/position-template-card";
+import { WizardSection } from "@/features/review-cycles/components/wizard-section";
+import {
+  positionKey,
+  positionsOf,
+  type TemplateChoices,
+} from "@/features/review-cycles/services/position-assignments";
 
 interface CycleTemplatesStepProps {
   /** The selected employees, as the options list them. */
-  participants: readonly Employee[];
+  participants: ReviewCycleOptionsDto["employees"];
   kpiTemplates: ReviewCycleOptionsDto["kpiTemplates"];
   behavioralTemplates: ReviewCycleOptionsDto["behavioralTemplates"];
   choices: TemplateChoices;
@@ -27,29 +24,13 @@ interface CycleTemplatesStepProps {
   usesBehavioral?: boolean;
 }
 
-const USE_DEFAULT = "";
-
-interface Template {
-  templateId: string;
-  name: string | null;
-  version: number;
+/** Why there is no position to set, or null when there is one. */
+function emptyWords(hasComponent: boolean, positions: number): string | null {
+  if (!hasComponent) return "Choose a component first.";
+  return positions === 0 ? "Select reviewees first." : null;
 }
 
-/**
- * How each template of one list reads, by id: its name and version. Two that still read the
- * same also show the start of their id, so HR can tell them apart.
- */
-function labelsOf(templates: readonly Template[]): Map<string, string> {
-  const named = templates.map(({ templateId, name, version }) => ({
-    templateId,
-    label: `${name ?? `Template ${templateId.slice(0, 8)}`} · v${version}`,
-  }));
-  const isShared = (label: string) => named.filter((other) => other.label === label).length > 1;
-  return new Map(
-    named.map(({ templateId, label }) => [templateId, isShared(label) ? `${label} · ${templateId.slice(0, 8)}` : label]),
-  );
-}
-
+/** The third card of Evaluation Setup: the templates of each position of the reviewees. */
 export function CycleTemplatesStep({
   participants,
   kpiTemplates,
@@ -59,98 +40,50 @@ export function CycleTemplatesStep({
   usesGoals = true,
   usesBehavioral = true,
 }: CycleTemplatesStepProps) {
-  const behavioralOptions = [...labelsOf(behavioralTemplates)].map(([value, label]) => ({ value, label }));
-  const positions = [...new Set(participants.flatMap((person) => person.position ?? []))].sort();
-
-  function chooseKpi(employeeId: string, templateId: string) {
-    onChange({ ...choices, kpiChoices: { ...choices.kpiChoices, [employeeId]: templateId } });
-  }
-
-  function chooseOverride(position: string, templateId: string) {
-    const kept = Object.fromEntries(Object.entries(choices.behavioralOverrides).filter(([key]) => key !== position));
-    onChange({
-      ...choices,
-      behavioralOverrides: templateId === USE_DEFAULT ? kept : { ...kept, [position]: templateId },
-    });
-  }
-
-  function kpiCell(person: Employee) {
-    const match = matchKpi(kpiTemplates, person.position);
-    if (match.kind === "matched") return `Matched: ${labelsOf([match.template]).get(match.template.templateId)}`;
-    if (match.kind === "none") {
-      return person.position === null
-        ? "No position, so no KPI goal template can match."
-        : `No published template for the position ${person.position}.`;
-    }
-    return (
-      <FormSelect
-        label={`KPI goal template for ${person.name}`}
-        value={choices.kpiChoices[person.employeeId] ?? null}
-        options={[...labelsOf(match.templates)].map(([value, label]) => ({ value, label }))}
-        onChange={(templateId) => chooseKpi(person.employeeId, templateId)}
-      />
-    );
-  }
+  const [search, setSearch] = useState("");
+  const positions = positionsOf(participants);
+  const query = search.trim().toLowerCase();
+  const shown = positions.filter(({ position }) => (position ?? "No position").toLowerCase().includes(query));
+  const empty = emptyWords(usesGoals || usesBehavioral, positions.length);
 
   return (
-    <div className="grid min-w-0 gap-pms-section">
-      <section aria-labelledby="kpi-heading" className="grid min-w-0 gap-4">
-        <h2 id="kpi-heading" className="text-pms-section-title">
-          Goals Performance
-        </h2>
-        {!usesGoals && <p className="text-pms-body text-muted-foreground">Goals Performance does not apply to this cycle.</p>}
-        {usesGoals && (
-          <>
-        <p className="max-w-pms-copy text-pms-body text-muted-foreground">
-          Each participant gets the one published template of their exact position. Choose one when several
-          share the position.
-        </p>
-        <DataTable
-          caption="KPI goal template of each participant"
-          rows={participants}
-          getRowId={(person) => person.employeeId}
-          emptyMessage="Select participants first."
-          columns={[
-            { id: "name", heading: "Employee", renderCell: (person) => person.name },
-            { id: "position", heading: "Position", renderCell: (person) => person.position ?? "No position" },
-            { id: "kpi", heading: "Applicable KPI Goal Template", renderCell: kpiCell },
-          ]}
-        />
-          </>
-        )}
-      </section>
-
-      <section aria-labelledby="behavioral-heading" className="grid min-w-0 gap-4">
-        <h2 id="behavioral-heading" className="text-pms-section-title">
-          Behavioral Performance
-        </h2>
-        {!usesBehavioral ? (
-          <p className="text-pms-body text-muted-foreground">Behavioral Performance does not apply to this cycle.</p>
-        ) : behavioralOptions.length === 0 ? (
-          <p className="text-pms-body text-muted-foreground">
-            No behavioral template is published yet. Publish one first.
-          </p>
-        ) : (
-          <div className="grid min-w-0 gap-4 md:grid-cols-2">
-            <FormSelect
-              label="Default behavioral template"
-              value={choices.behavioralDefaultId || null}
-              options={behavioralOptions}
-              onChange={(behavioralDefaultId) => onChange({ ...choices, behavioralDefaultId })}
-              description="Used for every participant, unless their position has its own."
+    <WizardSection
+      number={3}
+      title="Position Template Assignments"
+      note="Set default templates for each position. You can customize individual assignments if needed."
+      action={
+        empty ? undefined : (
+          <SearchField
+            label="Search positions"
+            placeholder="Search position..."
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        )
+      }
+    >
+      {empty ? (
+        <p className="text-pms-body text-muted-foreground">{empty}</p>
+      ) : (
+        <>
+          {usesBehavioral && behavioralTemplates.length === 0 && (
+            <p className="text-pms-body text-muted-foreground">No behavioral template is published yet. Publish one first.</p>
+          )}
+          {shown.length === 0 && <p className="text-pms-body text-muted-foreground">No positions match your search.</p>}
+          {shown.map((group) => (
+            <PositionTemplateCard
+              key={positionKey(group.position)}
+              group={group}
+              kpiTemplates={kpiTemplates}
+              behavioralTemplates={behavioralTemplates}
+              choices={choices}
+              onChange={onChange}
+              usesGoals={usesGoals}
+              usesBehavioral={usesBehavioral}
             />
-            {positions.map((position) => (
-              <FormSelect
-                key={position}
-                label={`Behavioral template for ${position}`}
-                value={choices.behavioralOverrides[position] ?? USE_DEFAULT}
-                options={[{ value: USE_DEFAULT, label: "Use the default" }, ...behavioralOptions]}
-                onChange={(templateId) => chooseOverride(position, templateId)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-    </div>
+          ))}
+        </>
+      )}
+    </WizardSection>
   );
 }

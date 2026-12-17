@@ -8,7 +8,7 @@ describe("launchConfirmation", () => {
     expect(title).toBe("Launch this cycle?");
     expect(confirmLabel).toBe("Launch Cycle");
     expect(description).toContain("CY2027-Q1");
-    expect(description).toContain("3 participants");
+    expect(description).toContain("3 reviewees");
     expect(description).toContain("reviews");
     expect(description).toContain("templates can't be changed");
     expect(description).toContain("can't edit the cycle");
@@ -19,7 +19,7 @@ describe("launchConfirmation", () => {
     expect(launchConfirmation("CY2027-Q1", 3).description).toContain("makes it Active.");
   });
 
-  it("uses the singular for one participant", () => {
-    expect(launchConfirmation("CY2027-Q1", 1).description).toContain("reviews for 1 participant ");
+  it("uses the singular for one reviewee", () => {
+    expect(launchConfirmation("CY2027-Q1", 1).description).toContain("reviews for 1 reviewee ");
   });
 });

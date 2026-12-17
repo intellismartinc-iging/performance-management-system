@@ -358,7 +358,7 @@ describe("an anonymous review", () => {
 
 describe("Assessment Details", () => {
   const stage = (
-    perspective: "self" | "manager" | "hr",
+    perspective: "self" | "manager" | "peer" | "hr",
     evaluatorName: string,
     state: "submitted" | "completed" | "locked" | "in_progress" | "not_started",
     isCurrent: boolean,
@@ -426,9 +426,22 @@ describe("Assessment Details", () => {
     expect(active!.querySelector("li > div svg")).toBeNull();
   });
 
-  // The active stage is where the work stands: the first that is not submitted. It does not follow the
-  // review that is open, which may be a locked one that belongs to the reader.
-  it("marks as active the stage after the last submitted one, and not the review that is open", async () => {
+  // The active card is the review that is open: the reader sees which one the page shows.
+  it("marks the open review as active, also when every stage is done", async () => {
+    await show({ stages: [stage("self", "A", "completed", false, guid(302)), stage("manager", "B", "completed", true, ID), stage("hr", "C", "completed", false, guid(303))] });
+
+    const [first, second, third] = within(stageList()).getAllByRole("listitem");
+    expect(second).toHaveAttribute("aria-current", "step");
+    expect(first).not.toHaveAttribute("aria-current");
+    expect(third).not.toHaveAttribute("aria-current");
+    expect(second!.querySelector("li > div > span")).toHaveClass("bg-primary");
+    // As strong a wash as the finished cards beside it, and an outline that they do not have.
+    expect(second!.querySelector("li > div")).toHaveClass("border-primary", "bg-primary/10", "ring-1", "ring-primary");
+    expect(third!.querySelector("li > a")).not.toHaveClass("ring-1");
+  });
+
+  // A locked review has nothing to work on: HR, whose review waits, sees where the work stands.
+  it("marks the stage after the last submitted one while the open review is locked", async () => {
     await show({ stages: [stage("self", "A", "submitted", false, guid(302)), stage("manager", "B", "in_progress", false), stage("hr", "C", "locked", true, ID)] });
 
     const [first, second, third] = within(stageList()).getAllByRole("listitem");
@@ -440,14 +453,23 @@ describe("Assessment Details", () => {
     expect(third!.querySelector("li > div")!.className).toContain("--pms-review-neutral");
   });
 
-  it("marks the last stage as active when every stage is submitted", async () => {
-    await show({ stages: [stage("self", "A", "submitted", true, ID), stage("manager", "B", "submitted", false, guid(302)), stage("hr", "C", "completed", false, guid(303))] });
+  // The API never says that a peer card is the current one (Res-008): the page of the review knows its own kind.
+  it("marks the card of an anonymous review by the perspective of the page", async () => {
+    await show({ perspective: "peer", stages: [stage("self", "A", "submitted", false), stage("manager", "B", "in_progress", false), stage("peer", "Anonymous peers", "in_progress", false)] });
+
+    const [, second, third] = within(stageList()).getAllByRole("listitem");
+    expect(third).toHaveAttribute("aria-current", "step");
+    expect(second).not.toHaveAttribute("aria-current");
+  });
+
+  it("marks the last stage when every stage is done and none is the open review", async () => {
+    await show({ perspective: "peer", stages: [stage("self", "A", "submitted", false, ID), stage("manager", "B", "submitted", false, guid(302)), stage("hr", "C", "completed", false, guid(303))] });
 
     const [first, , last] = within(stageList()).getAllByRole("listitem");
     expect(last).toHaveAttribute("aria-current", "step");
     expect(first).not.toHaveAttribute("aria-current");
     // The last card has a review of its own, so it is a link.
-    expect(last!.querySelector("li > a")).toHaveClass("border-primary", "bg-primary/5");
+    expect(last!.querySelector("li > a")).toHaveClass("border-primary", "bg-primary/10");
     expect(last!.querySelector("li > a > span")).toHaveClass("bg-primary");
     expect(last!.querySelector("li > a > span svg")).not.toBeNull();
   });
@@ -474,7 +496,7 @@ describe("Assessment Details", () => {
 
   // The in progress card follows the design: a light blue border, a blue mark, and a card that the pale badge shows on.
   it("draws a stage in progress with the light blue border, a blue mark, and a badge that stands out of the card", async () => {
-    await show({ stages: [stage("self", "A", "submitted", true), stage("manager", "B", "in_progress", false)] });
+    await show({ stages: [stage("self", "A", "submitted", false), stage("manager", "B", "in_progress", true)] });
 
     const [, active] = [...stageList().querySelectorAll("li > div")];
     expect(active).toHaveClass("border-(color:--pms-stage-active-border)", "bg-card");

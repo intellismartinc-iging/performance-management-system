@@ -46,7 +46,8 @@ export const CYCLE_STATUS_LABELS = {
 export const CYCLE_STATUS_TONES = {
   draft: "neutral",
   scheduled: "queued",
-  active: "active",
+  // Green, as the register of the design shows it (user, 2026-12-16). The designer is still to confirm.
+  active: "assigned",
   completed: "complete",
   cancelled: "alert",
 } as const satisfies Record<CycleStatus, ReviewTone>;

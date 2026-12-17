@@ -4,7 +4,6 @@ import { Suspense } from "react";
 import { HeaderActionSkeleton } from "@/components/molecules/header-action-skeleton";
 import { ListingPageTemplate } from "@/components/templates/listing-page-template";
 import { CYCLES_PAGE } from "@/constants/listing-pages";
-import { PINNED_STACK_CLASS } from "@/constants/pinned-layout";
 import { CycleRegisterSkeleton } from "@/features/review-cycles/components/cycle-skeletons";
 import { ReviewCycleSavedNotice } from "@/features/review-cycles/components/review-cycle-saved-notice";
 import { ReviewCyclesContent } from "@/features/review-cycles/components/review-cycles-content";
@@ -22,10 +21,10 @@ async function ReviewCycles({ searchParams }: ReviewCyclesPageProps) {
   const [result, params] = await Promise.all([getReviewCycles(), searchParams]);
 
   return (
-    <div className={`grid min-w-0 gap-4 ${PINNED_STACK_CLASS}`}>
+    <>
       <ReviewCycleSavedNotice saved={params.saved} />
       <ReviewCyclesContent result={result} />
-    </div>
+    </>
   );
 }
 
@@ -34,7 +33,6 @@ export default function ReviewCyclesPage({ searchParams }: ReviewCyclesPageProps
     <ListingPageTemplate
       title={CYCLES_PAGE.title}
       description={CYCLES_PAGE.description}
-      hasTabs
       actions={
         <Suspense fallback={<HeaderActionSkeleton roles={["hr"]} width="w-34" />}>
           <CreateCycleAction />

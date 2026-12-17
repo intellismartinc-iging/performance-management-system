@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DonutChart } from "@/components/organisms/donut-chart";
 
 const pieProps = vi.hoisted(() => [] as Record<string, unknown>[]);
+const sectorProps = vi.hoisted(() => [] as { startAngle?: number; endAngle?: number }[]);
 
 vi.mock("recharts", async (importOriginal) => {
   const actual = await importOriginal<typeof import("recharts")>();
@@ -13,6 +14,10 @@ vi.mock("recharts", async (importOriginal) => {
     Pie: (props: ComponentProps<typeof actual.Pie>) => {
       pieProps.push(props as Record<string, unknown>);
       return <actual.Pie {...props} />;
+    },
+    Sector: (props: ComponentProps<typeof actual.Sector>) => {
+      sectorProps.push(props);
+      return <actual.Sector {...props} />;
     },
   };
 });
@@ -35,6 +40,7 @@ describe("DonutChart", () => {
 
   beforeEach(() => {
     pieProps.length = 0;
+    sectorProps.length = 0;
     // jsdom has no layout: without a size the chart draws nothing.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 320, 200));
     window.matchMedia = (query: string) => ({
@@ -207,6 +213,67 @@ describe("DonutChart", () => {
     expect(middle).toHaveTextContent("50%Completed");
     fireEvent.mouseLeave(slice);
     expect(middle).not.toHaveClass("blur-pms-soft");
+  });
+
+  const drawSlices = (values: readonly number[]) =>
+    render(
+      <DonutChart label="Review status" config={config} data={values.map((value, index) => ({ key: data[index]?.key ?? `more-${index}`, value }))} centerValue={50} centerCaption="Completed" />,
+    );
+  // Each slice is drawn twice, the slice and its growing copy. The ring runs clockwise from 90 to -270, and a zero slice has no width.
+  const arcs = () =>
+    [...new Map(sectorProps.map((sector) => [`${sector.startAngle}|${sector.endAngle}`, { start: sector.startAngle!, end: sector.endAngle! }])).values()]
+      .filter((arc) => arc.start - arc.end > 0.001)
+      .sort((a, b) => b.start - a.start);
+  const gaps = () => arcs().map((arc, index, all) => arc.end - (all[index + 1]?.start ?? all[0]!.start - 360));
+
+  // Two neighbors of one color, such as Locked and Not Started, stay apart.
+  it.each([
+    ["a zero slice at the end", [5, 4, 0]],
+    ["a zero slice in the middle", [5, 0, 4]],
+    ["a zero slice at the start", [0, 5, 4]],
+    // As on the dashboard: only Not Started and Locked hold a review, and the four between are zero.
+    ["four zero slices between the two", [5, 0, 0, 0, 0, 4]],
+  ])("leaves 2 degrees between neighbors, also where the ring closes, with %s", (_name, values) => {
+    drawSlices(values);
+
+    expect(arcs()).toHaveLength(2);
+    for (const gap of gaps()) expect(gap).toBeCloseTo(2);
+  });
+
+  it("draws a single slice as a full ring, with no notch", () => {
+    drawSlices([0, 5, 0]);
+
+    expect(arcs()).toHaveLength(1);
+    expect(arcs()[0]!.start - arcs()[0]!.end).toBeCloseTo(360);
+  });
+
+  it("draws the icon of a config entry in its legend row, in place of the dot, in the color of the slice", () => {
+    render(
+      <DonutChart
+        label="Review status"
+        config={{ ...config, overdue: { ...config.overdue, icon: () => <svg data-testid="overdue-icon" /> } }}
+        data={data}
+        centerValue={50}
+        centerCaption="Completed"
+      />,
+    );
+    const mark = (name: string) => row(name).firstElementChild as HTMLElement;
+
+    expect(within(mark("Overdue")).getByTestId("overdue-icon")).toBeInTheDocument();
+    expect(mark("Overdue")).toHaveAttribute("aria-hidden", "true");
+    expect(mark("Overdue")).toHaveClass("size-2.5", "[&>svg]:size-full");
+    expect(mark("Overdue").style.color).toBe("var(--pms-review-alert-accent)");
+    expect(mark("Overdue").style.backgroundColor).toBe("");
+    expect(mark("Completed").style.backgroundColor).toBe("var(--pms-review-complete-accent)");
+    expect(mark("Completed")).toBeEmptyDOMElement();
+  });
+
+  it("marks the row of the slice under the pointer when a slice before it is zero", () => {
+    const { container } = drawSlices([0, 5, 4]);
+
+    fireEvent.mouseEnter(container.querySelectorAll(".recharts-pie-sector")[0]!);
+
+    expect(row("Completed")).toHaveAttribute("data-active", "true");
   });
 
   it("keeps the same slice element through a hover, so nothing flickers", () => {

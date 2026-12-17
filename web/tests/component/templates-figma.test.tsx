@@ -7,7 +7,6 @@ import type { ReviewListRowDto } from "@pms/shared-types";
 
 import { DataTable } from "@/components/organisms/data-table";
 import { AccomplishmentsTable } from "@/features/position-goals/components/accomplishments-table";
-import { CycleProgressTab } from "@/features/review-cycles/components/cycle-progress-tab";
 import { ReviewList } from "@/features/review-cycles/components/review-list";
 import { ReviewCyclesTable } from "@/features/review-cycles/components/review-cycles-table";
 import { scopeReviewParams } from "@/features/review-cycles/services/review-list-params";
@@ -259,16 +258,10 @@ describe("a status filter elsewhere", () => {
     releasedAt: null,
   };
 
-  it("says All Statuses on the review cycles", () => {
+  it("says All Cycle Status on the review cycles", () => {
     render(<ReviewCyclesTable rows={[cycle]} />);
 
-    expect(filterWords()).toContain("All Statuses");
-  });
-
-  it("says All Statuses on the progress of a cycle", () => {
-    render(<CycleProgressTab participants={[]} />);
-
-    expect(filterWords()).toContain("All Statuses");
+    expect(filterWords()).toContain("All Cycle Status");
   });
 
   it("says All Statuses on the goal reports", async () => {

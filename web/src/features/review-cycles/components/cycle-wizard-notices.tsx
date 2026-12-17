@@ -3,11 +3,11 @@ import { TriangleAlertIcon } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { REVIEW_STEP } from "@/features/review-cycles/services/cycle-draft";
 
-/** Saved participants that the options no longer list: the save removes them, so HR is told first. */
+/** Saved reviewees that the options no longer list: the save removes them, so HR is told first. */
 function removedNote(count: number): string {
   return count === 1
-    ? "1 saved participant is no longer active in your company. A save removes it."
-    : `${count} saved participants are no longer active in your company. A save removes them.`;
+    ? "1 saved reviewee is no longer active in your company. A save removes it."
+    : `${count} saved reviewees are no longer active in your company. A save removes them.`;
 }
 
 interface WizardNoticesProps {
@@ -19,7 +19,7 @@ interface WizardNoticesProps {
   notes: readonly string[];
 }
 
-/** What HR must read before the next move: saved participants that a save removes, and why a save failed. */
+/** What HR must read before the next move: saved reviewees that a save removes, and why a save failed. */
 export function WizardNotices({ step, removed, title, message, notes }: WizardNoticesProps) {
   const showRemoved = removed > 0 && (step === 2 || step === REVIEW_STEP);
   const failure = [message, ...notes].filter(Boolean).join(" ");

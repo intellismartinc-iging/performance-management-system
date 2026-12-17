@@ -1,4 +1,5 @@
 import type { EvaluationStatus } from "@pms/shared-types";
+import { LockIcon } from "lucide-react";
 
 import {
   ACCOMPLISHMENT_STATUS_LABELS,
@@ -27,8 +28,8 @@ export const GOAL_CHART_CONFIG = {
 };
 
 /**
- * The slices of "Review Status", in the order of the legend. Locked and Not Started share a tone, so
- * Not Started takes the lighter divider color. Colors of the design images wait for the designer.
+ * The slices of "Review Status", in the order of the legend. Locked and Not Started are both gray, as
+ * the color document of the designer says, so Locked carries a lock in the legend and the tooltip.
  */
 export const REVIEW_CHART_CONFIG = {
   not_started: { label: EVALUATION_STATUS_LABELS.not_started, color: REVIEW_TONE_ACCENT_COLOR.neutral },
@@ -36,5 +37,5 @@ export const REVIEW_CHART_CONFIG = {
   submitted: review("submitted"),
   completed: review("completed"),
   overdue: { label: "Overdue", color: REVIEW_TONE_ACCENT_COLOR.alert },
-  locked: review("locked"),
+  locked: { ...review("locked"), icon: LockIcon },
 };

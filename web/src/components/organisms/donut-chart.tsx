@@ -48,6 +48,19 @@ function DonutTooltip() {
   return <ChartTooltip position={spot ?? undefined} content={<ChartTooltipContent nameKey="key" hideLabel />} />;
 }
 
+/** The mark of a legend row: the icon of the entry, or a dot, in the color of the slice. */
+function LegendMark({ entry }: { entry: ChartConfig[string] | undefined }) {
+  const Icon = entry?.icon;
+  if (Icon) {
+    return (
+      <span aria-hidden="true" className="size-2.5 shrink-0 [&>svg]:size-full" style={{ color: entry.color }}>
+        <Icon />
+      </span>
+    );
+  }
+  return <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: entry?.color }} />;
+}
+
 interface DonutChartProps {
   /** Describes the chart, for example "Review status". */
   label: string;
@@ -62,6 +75,8 @@ interface DonutChartProps {
 
 /** How far the active slice grows, in pixels. The ring leaves this much room. */
 const ACTIVE_GROWTH = 6;
+/** The degrees between two slices, so that neighbors of one color stay apart. Recharts leaves none around a single slice. */
+const SLICE_GAP = 2;
 const SLICE_CLASS = "transition-opacity duration-(--pms-motion-disclosure) ease-pms-enter motion-reduce:transition-none";
 const LIFT_CLASS = "transition-transform duration-(--pms-motion-disclosure) ease-pms-enter motion-reduce:transition-none";
 /** The gap between the pointer and the tooltip, right of it and below, as in the bar chart. */
@@ -72,7 +87,8 @@ const FIGURE_CLASS = "grid min-w-0 flex-1 items-center gap-4 @2xs:grid-cols-[min
 
 export function DonutChart({ label, config, data, centerValue, centerCaption, height = 200 }: DonutChartProps) {
   // The same array while the pointer moves, or Recharts would run the draw again.
-  const rows = useMemo(() => data.map((datum) => ({ ...datum, fill: `var(--color-${datum.key})` })), [data]);
+  // The ring takes no slice of zero: the animation of Recharts would give it a gap too, and the ring would run over itself.
+  const rows = useMemo(() => data.filter((datum) => datum.value > 0).map((datum) => ({ ...datum, fill: `var(--color-${datum.key})` })), [data]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   // A hovered slice shows a tooltip and the middle softens beside it, never disappears. A legend row does not.
   const [isOverSlice, setIsOverSlice] = useState(false);
@@ -82,10 +98,10 @@ export function DonutChart({ label, config, data, centerValue, centerCaption, he
   }, []);
   const activateSlice = useCallback(
     (_sector: unknown, index: number) => {
-      setActiveKey(data[index]?.key ?? null);
+      setActiveKey(rows[index]?.key ?? null);
       setIsOverSlice(true);
     },
-    [data],
+    [rows],
   );
   const redrawKey = useRedrawKey();
   const [spot, setSpot] = useState<TooltipSpot | null>(null);
@@ -109,6 +125,7 @@ export function DonutChart({ label, config, data, centerValue, centerCaption, he
               <DonutTooltip />
               <Pie
                 data={rows}
+                paddingAngle={SLICE_GAP}
                 dataKey="value"
                 nameKey="key"
                 innerRadius="68%"
@@ -159,7 +176,7 @@ export function DonutChart({ label, config, data, centerValue, centerCaption, he
                 onPointerLeave={clear}
                 className="flex items-center gap-2 rounded-pms-tag px-1 transition-colors duration-(--pms-motion-feedback) data-active:bg-muted"
               >
-                <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: config[datum.key]?.color }} />
+                <LegendMark entry={config[datum.key]} />
                 <span className="min-w-0 flex-1">{config[datum.key]?.label}</span>
                 <span className="font-semibold">
                   <CountUp value={datum.value} />

@@ -79,8 +79,14 @@ describe("stepOfPath", () => {
   it.each([
     [["name"], "details"],
     [["evaluationEnd"], "details"],
-    [["verificationDeadline"], "details"],
-    [["behavioralWeight"], "details"],
+    [["verificationDeadline"], "stages"],
+    [["accomplishmentDeadline"], "stages"],
+    [["employeeVisible"], "stages"],
+    [["managerVisible"], "stages"],
+    [["earlierAnswersVisible"], "stages"],
+    [["usesGoals"], "templates"],
+    [["goalsWeight"], "templates"],
+    [["behavioralWeight"], "templates"],
     [["participants"], "participants"],
     [["participants", 0, "employeeId"], "participants"],
     [["participants", 0, "kpiTemplateId"], "templates"],
@@ -88,6 +94,9 @@ describe("stepOfPath", () => {
     [["stages"], "stages"],
     [["stages", 1, "deadline"], "stages"],
     [["stages", 2, "evaluatorId"], "stages"],
+    // The anonymity minimum and the peers are chosen with the stages, not on the first two steps.
+    [["anonymityThreshold"], "stages"],
+    [["participants", 0, "peerIds"], "stages"],
   ] as const)("sends %j to the %s step", (path, step) => {
     expect(stepOfPath(path)).toBe(step);
   });
@@ -129,8 +138,10 @@ function readyDraft(overrides: Partial<CycleDraft> = {}): CycleDraft {
     peerChoices: {},
     anonymityMinimum: "3",
     kpiChoices: { [IGING]: KPI_CHOICE },
-    behavioralDefaultId: BEH_DEFAULT,
-    behavioralOverrides: { "Software Engineer": BEH_ENGINEER },
+    goalsWeight: "50",
+    behavioralWeight: "50",
+    kpiPositionChoices: {},
+    behavioralPositionChoices: { "Software Engineer": BEH_ENGINEER, "": BEH_DEFAULT },
     stages: [
       { perspective: "self", deadline: "2027-04-07", evaluatorId: "" },
       { perspective: "manager", deadline: "2027-04-14", evaluatorId: "" },
@@ -141,6 +152,19 @@ function readyDraft(overrides: Partial<CycleDraft> = {}): CycleDraft {
 }
 
 describe("toCycleRequest", () => {
+  it("sends only configured matrix rows and preserves narrow choices", () => {
+    const draft = readyDraft({
+      stageVisibility: [
+        { perspective: "self", employeeVisible: true, managerVisible: false },
+        { perspective: "peer", employeeVisible: false, managerVisible: false },
+      ],
+    });
+    const result = toCycleRequest(draft, OPTIONS);
+    expect(result.data?.stageVisibility?.map(({ perspective }) => perspective))
+      .toEqual(draft.stages.map(({ perspective }) => perspective));
+    expect(result.data?.stageVisibility?.[0]).toEqual({ perspective: "self", employeeVisible: true, managerVisible: false });
+    expect(result.data?.managerVisible).toBe(false);
+  });
   it("builds the body that the API takes: instants in Manila, 50/50 weights, and one template choice per participant", () => {
     const result = toCycleRequest(readyDraft(), OPTIONS);
 
@@ -165,7 +189,7 @@ describe("toCycleRequest", () => {
     ]);
   });
 
-  it("expands the behavioral default and the position overrides, and sends a KPI template only when HR chose one", () => {
+  it("sends the behavioral choice of each position, also of people with none, and a KPI template only when HR chose one", () => {
     const result = toCycleRequest(readyDraft(), OPTIONS);
 
     expect(result.data?.participants).toEqual([
@@ -175,7 +199,7 @@ describe("toCycleRequest", () => {
   });
 
   it("leaves the behavioral template out when none is chosen, and sends a draft with no participant", () => {
-    const result = toCycleRequest(readyDraft({ participantIds: [IGING], kpiChoices: {}, behavioralDefaultId: "", behavioralOverrides: {} }), OPTIONS);
+    const result = toCycleRequest(readyDraft({ participantIds: [IGING], kpiChoices: {}, behavioralPositionChoices: {} }), OPTIONS);
 
     expect(result.data?.participants).toEqual([{ employeeId: IGING, peerIds: [] }]);
     expect(toCycleRequest(readyDraft({ participantIds: [] }), OPTIONS).data?.participants).toEqual([]);
@@ -302,6 +326,7 @@ describe("draftFromDetail", () => {
 
     expect(draft).toMatchObject({ employeeVisible: false, managerVisible: true, earlierAnswersVisible: false });
     expect(toCycleRequest(draft, options).data).toMatchObject({ employeeVisible: false, managerVisible: true, earlierAnswersVisible: false });
+    expect(toCycleRequest(draft, options).data?.stageVisibility?.every((row) => !row.employeeVisible && row.managerVisible)).toBe(true);
   });
 
   it("builds a draft that the request builder sends back as the same cycle: the save of an edit changes nothing by itself", () => {
@@ -326,7 +351,8 @@ describe("draftFromDetail", () => {
     );
 
     expect(draft.participantIds).toEqual([IGING, MARIA]);
-    expect(draft.kpiChoices).toEqual({ [IGING]: KPI_ENGINEER, [MARIA]: KPI_MANAGER });
+    expect(draft.kpiPositionChoices).toEqual({ "Software Engineer": KPI_ENGINEER, "Engineering Manager": KPI_MANAGER });
+    expect(draft.kpiChoices).toEqual({});
   });
 
   it("drops a template id that is no longer offered: that template would answer 400 and block the draft", () => {
@@ -336,28 +362,46 @@ describe("draftFromDetail", () => {
     );
 
     expect(draft.kpiChoices).toEqual({});
-    expect(draft.behavioralDefaultId).toBe("");
-    expect(draft.behavioralOverrides).toEqual({});
+    expect(draft.kpiPositionChoices).toEqual({});
+    expect(draft.behavioralPositionChoices).toEqual({});
   });
 
   it("drops a KPI template that no longer matches the position of the employee", () => {
     const draft = draftFromDetail(detail([person(IGING, { kpiTemplateId: KPI_MANAGER })]), options);
 
     expect(draft.kpiChoices).toEqual({});
+    expect(draft.kpiPositionChoices).toEqual({});
   });
 
-  it("rebuilds the default as the most used behavioral template, and an override for each position that differs", () => {
+  it("reads the choice of each position as its most used template, and keeps a person who differs as a personal KPI choice", () => {
+    const [JUN, LEA] = ["00000000-0000-0000-0000-000000000031", "00000000-0000-0000-0000-000000000032"];
+    const KPI_ENGINEER_NEW = "3f2504e0-4f89-41d3-9a0c-0305e82c3322";
+    const engineers = [JUN, LEA].map((employeeId) => ({ ...options.employees[0]!, employeeId }));
+    const wider: ReviewCycleOptionsDto = {
+      ...options,
+      employees: [...options.employees, ...engineers],
+      kpiTemplates: [...options.kpiTemplates, { templateId: KPI_ENGINEER_NEW, name: "Engineer goals (new)", position: "Software Engineer", version: 1 }],
+    };
+
     const draft = draftFromDetail(
       detail([
-        person(IGING, { behavioralTemplateId: BEH_OTHER }),
-        person(MARIA, { behavioralTemplateId: BEH_DEFAULT }),
-        person(ADMIN, { behavioralTemplateId: BEH_DEFAULT }),
+        person(IGING, { kpiTemplateId: KPI_ENGINEER, behavioralTemplateId: BEH_OTHER }),
+        person(JUN, { kpiTemplateId: KPI_ENGINEER_NEW, behavioralTemplateId: BEH_OTHER }),
+        person(LEA, { kpiTemplateId: KPI_ENGINEER_NEW }),
+        person(ADMIN),
       ]),
-      options,
+      wider,
     );
 
-    expect(draft.behavioralDefaultId).toBe(BEH_DEFAULT);
-    expect(draft.behavioralOverrides).toEqual({ "Software Engineer": BEH_OTHER });
+    expect(draft.kpiPositionChoices).toEqual({ "Software Engineer": KPI_ENGINEER_NEW });
+    expect(draft.kpiChoices).toEqual({ [IGING]: KPI_ENGINEER });
+    expect(draft.behavioralPositionChoices).toEqual({ "Software Engineer": BEH_OTHER, "": BEH_DEFAULT });
+  });
+
+  it("reads the weights of a saved cycle as whole percents", () => {
+    const draft = draftFromDetail({ ...detail([person(IGING)]), goalsWeight: 0.6, behavioralWeight: 0.4 }, options);
+
+    expect(draft).toMatchObject({ goalsWeight: "60", behavioralWeight: "40" });
   });
 
   it("drops a participant that the options no longer list: an employee who left would answer 400 on the save", () => {
@@ -398,10 +442,10 @@ describe("the description and the accomplishment deadline", () => {
     expect(toCycleRequest(complete(), options).data).toMatchObject({ description: "", accomplishmentDeadline: null });
   });
 
-  it("opens the details step for a deadline inside the period", () => {
+  it("opens the stages step for a deadline inside the period", () => {
     const sent = toCycleRequest(complete({ accomplishmentDeadline: "2027-03-31" }), options);
 
-    expect(sent.error?.issues.map((issue) => stepOfPath(issue.path))).toEqual(["details"]);
+    expect(sent.error?.issues.map((issue) => stepOfPath(issue.path))).toEqual(["stages"]);
   });
 
   it("keeps both when a saved draft is edited again", () => {
@@ -439,7 +483,7 @@ describe("the components of a cycle", () => {
     stages: [{ perspective: "self", deadline: "2027-04-07", evaluatorId: "" }],
     participantIds: [IDS.one],
     kpiChoices: { [IDS.one]: IDS.kpi },
-    behavioralDefaultId: IDS.beh,
+    behavioralPositionChoices: { "": IDS.beh },
     ...change,
   });
 
@@ -473,6 +517,78 @@ describe("the components of a cycle", () => {
     } as unknown as ReviewCycleDetailDto;
 
     expect(draftFromDetail(detail, options)).toMatchObject({ usesGoals: false, usesBehavioral: true });
+    // A new draft has 50 and 50, so ticking the other component again gives a total of 100.
+    const loaded = draftFromDetail(detail, options);
+    expect(loaded).toMatchObject({ goalsWeight: "50", behavioralWeight: "50" });
+    const both = complete({ usesGoals: true, goalsWeight: loaded.goalsWeight, behavioralWeight: loaded.behavioralWeight });
+    expect(toCycleRequest(both, options).success).toBe(true);
+  });
+
+  it("starts with half each", () => {
+    expect(newCycleDraft()).toMatchObject({ goalsWeight: "50", behavioralWeight: "50" });
+  });
+
+  it.each(Array.from({ length: 99 }, (_, index) => index + 1))("takes %i percent for goals and the rest for behavior", (goals) => {
+    const sent = toCycleRequest(complete({ goalsWeight: String(goals), behavioralWeight: String(100 - goals) }), options);
+
+    expect(sent.success).toBe(true);
+    expect(sent.data).toMatchObject({ goalsWeight: goals / 100, behavioralWeight: (100 - goals) / 100 });
+  });
+
+  it.each([["0"], [""], ["33.5"], ["abc"], ["100"], ["-5"]])("refuses %j as the weight of one of two components", (typed) => {
+    const sent = toCycleRequest(complete({ goalsWeight: typed, behavioralWeight: "50" }), options);
+
+    expect(sent.error?.issues.map((issue) => [issue.path.join("."), issue.code])).toEqual([["goalsWeight", "invalid_type"]]);
+  });
+
+  it("refuses a total other than 100, at the behavioral weight", () => {
+    const sent = toCycleRequest(complete({ goalsWeight: "70", behavioralWeight: "40" }), options);
+
+    expect(sent.error?.issues.map((issue) => [issue.path.join("."), issue.code])).toEqual([["behavioralWeight", "custom"]]);
+  });
+
+  it("sends a component that stands alone as the whole weight, whatever is typed", () => {
+    const sent = toCycleRequest(complete({ usesBehavioral: false, goalsWeight: "7" }), options);
+
+    expect(sent.data).toMatchObject({ goalsWeight: 1, behavioralWeight: 0 });
+  });
+});
+
+describe("the templates of a position", () => {
+  const id = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, "0")}`;
+  const [CARD, PERSONAL, BEH] = [id(41), id(42), id(100)];
+  const person = (n: number, position: string | null) => ({ employeeId: id(n), name: `P${n}`, position, department: "Engineering", employeeCode: "EMP-001", managerId: null, managerName: null });
+  const options: ReviewCycleOptionsDto = { employees: [person(1, "Engineer"), person(2, "Engineer"), person(3, "Analyst")], kpiTemplates: [], behavioralTemplates: [], hrEvaluators: [] };
+  const sent = (change: Partial<CycleDraft>) =>
+    toCycleRequest(
+      {
+        ...newCycleDraft(),
+        name: "CY2027-Q1",
+        evaluationStart: "2027-01-01",
+        evaluationEnd: "2027-03-31",
+        assessmentStart: "2027-04-01",
+        verificationDeadline: "2027-04-10",
+        stages: [{ perspective: "self", deadline: "2027-04-07", evaluatorId: "" }],
+        participantIds: [id(1), id(2), id(3)],
+        ...change,
+      },
+      options,
+    ).data?.participants;
+
+  it("sends the KPI choice of the position, and a personal choice over it", () => {
+    expect(sent({ kpiPositionChoices: { Engineer: CARD }, kpiChoices: { [id(2)]: PERSONAL } })).toEqual([
+      { employeeId: id(1), kpiTemplateId: CARD, peerIds: [] },
+      { employeeId: id(2), kpiTemplateId: PERSONAL, peerIds: [] },
+      { employeeId: id(3), peerIds: [] },
+    ]);
+  });
+
+  it("gives a position with no choice no template: nothing is taken from another card", () => {
+    expect(sent({ behavioralPositionChoices: { Engineer: BEH } })).toEqual([
+      { employeeId: id(1), behavioralTemplateId: BEH, peerIds: [] },
+      { employeeId: id(2), behavioralTemplateId: BEH, peerIds: [] },
+      { employeeId: id(3), peerIds: [] },
+    ]);
   });
 });
 

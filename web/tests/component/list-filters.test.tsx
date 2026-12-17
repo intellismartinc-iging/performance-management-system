@@ -8,11 +8,10 @@ import { ReviewCyclesTable } from "@/features/review-cycles/components/review-cy
 import { BehavioralTemplateList } from "@/features/review-templates/components/behavioral-template-list";
 import { accomplishmentRow, guid } from "../utils/accomplishment";
 
-// The tabs and filters of the lists that the API sends whole, as the sample frontend has them.
+// The filters of the lists that the API sends whole, and the tabs of those that have them.
 
 type User = ReturnType<typeof userEvent.setup>;
 const rows = () => screen.getAllByRole("row").slice(1);
-const tab = (user: User, name: string) => user.click(screen.getByRole("tab", { name }));
 async function choose(user: User, filter: RegExp, option: string) {
   await user.click(screen.getByRole("combobox", { name: filter }));
   await user.click(await screen.findByRole("option", { name: option }));
@@ -46,22 +45,36 @@ describe("the cycle register", () => {
     return userEvent.setup();
   };
 
-  it("offers the tabs of the sample, with every cycle first", () => {
+  it("has no tabs, and three filters in the order of the design", () => {
     setup();
 
-    expect(screen.getAllByRole("tab").map((item) => item.textContent)).toEqual(["All Cycles", "Draft", "Active", "Completed"]);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    const words = screen.getAllByRole("combobox").slice(0, 3).map((box) => box.textContent?.replace("▼", ""));
+    expect(words).toEqual(["All Review Types", "All Dates", "All Cycle Status"]);
     expect(names()).toEqual(["Alpha", "Bravo", "Charlie"]);
     expect(screen.getByRole("searchbox", { name: "Search" })).toHaveAttribute("placeholder", "Search");
   });
 
+  it("offers every status in the status select, which replaces the tabs", async () => {
+    const user = setup();
+
+    await user.click(screen.getByRole("combobox", { name: /cycle status/i }));
+
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "All Cycle Status",
+      "Draft",
+      "Scheduled",
+      "Active",
+      "Completed",
+      "Cancelled",
+    ]);
+  });
+
   it.each([
-    ["the Draft tab", (user: User) => tab(user, "Draft"), ["Bravo"]],
-    ["the Active tab", (user: User) => tab(user, "Active"), ["Alpha"]],
-    ["the Completed tab", (user: User) => tab(user, "Completed"), ["Charlie"]],
     ["the search", (user: User) => user.type(screen.getByRole("searchbox"), "char"), ["Charlie"]],
     ["the status", (user: User) => choose(user, /cycle status/i, "Draft"), ["Bravo"]],
     ["the review type", (user: User) => choose(user, /cycle review type/i, "360° Feedback"), ["Bravo"]],
-    ["the review period", (user: User) => choose(user, /review period/i, "Jul 1, 2026 to Sep 30, 2026"), ["Charlie"]],
+    ["the review period", (user: User) => choose(user, /review period/i, "Jul 1 - Sep 30, 2026"), ["Charlie"]],
   ])("narrows by %s", async (_what, act, expected) => {
     const user = setup();
 

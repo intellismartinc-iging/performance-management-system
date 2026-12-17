@@ -43,6 +43,16 @@
   }
 }
 
+/*
+ * A screen high enough to keep the card of a wizard step in place beside the header: only the cycle
+ * wizard uses it. Under it, the card scrolls with the step. Defined after "pinned": it wins.
+ */
+@custom-variant tall {
+  @media (width >= 48rem) and (height >= 49rem) {
+    @slot;
+  }
+}
+
 /* Under a header that sticks, a focused control scrolls to below it, not behind it. */
 @media (width >= 48rem) and (width < 80rem) and (height >= 40rem) {
   #workspace-content:has([data-slot="sticky-page-header"]) {

@@ -14,12 +14,17 @@ type Stage = ReviewDetailDto["stages"][number];
 
 const isFinished = ({ state }: Stage) => state === "submitted" || state === "completed";
 /**
- * The active stage is where the work stands: the first that is not submitted, or the last one when
- * all are. It does not follow the review that is open: that may be a locked one, the reader own.
+ * The active stage is the review that is open, so the reader sees which one the page shows. The API
+ * never says that a peer or upward card is the current one (Res-008): the perspective of the page
+ * finds it. A locked review has nothing to work on: then, and with no open stage, it is where the
+ * work stands, the first stage that is not submitted, or the last one when all are.
  */
-function activeIndexOf(stages: readonly Stage[]): number {
-  const open = stages.findIndex((stage) => !isFinished(stage));
-  return open === -1 ? stages.length - 1 : open;
+function activeIndexOf(stages: readonly Stage[], perspective: ReviewDetailDto["perspective"]): number {
+  const current = stages.findIndex((stage) => stage.isCurrent);
+  const open = current === -1 ? stages.findIndex((stage) => stage.perspective === perspective) : current;
+  if (open !== -1 && stages[open]?.state !== "locked") return open;
+  const work = stages.findIndex((stage) => !isFinished(stage));
+  return work === -1 ? stages.length - 1 : work;
 }
 
 type StageTone = (typeof EVALUATION_STATUS_TONES)[EvaluationStatus];
@@ -79,11 +84,18 @@ const MANY_STAGES = {
   card: "@2xl:flex-col @5xl:flex-row",
 };
 
+interface StageCardsProps {
+  stages: ReviewDetailDto["stages"];
+  /** Of the review that the page shows. */
+  perspective: ReviewDetailDto["perspective"];
+  hrefOf: (assignmentId: string) => string;
+}
+
 /** The stages of the participant in order, as cards, with the active one marked. A card with a review of its own opens it. */
-function StageCards({ stages, hrefOf }: { stages: ReviewDetailDto["stages"]; hrefOf: (assignmentId: string) => string }) {
+function StageCards({ stages, perspective, hrefOf }: StageCardsProps) {
   if (stages.length === 0) return null;
   const layout = stages.length > 3 ? MANY_STAGES : FEW_STAGES;
-  const activeIndex = activeIndexOf(stages);
+  const activeIndex = activeIndexOf(stages, perspective);
   return (
     <SectionCard title="Evaluation Overview" icon={CalendarCheckIcon} description="Track the status of each evaluation stage." hasDivider={false}>
       <div className="@container min-w-0">
@@ -91,8 +103,9 @@ function StageCards({ stages, hrefOf }: { stages: ReviewDetailDto["stages"]; hre
           {stages.map((stage, index) => {
             const isActive = index === activeIndex;
             // A stage in progress is drawn by its tone (a white card, the blue border): that is the active look. Any
-            // other active stage takes the primary color. The hairline keeps a pale pill a pill on any card.
-            const look = isActive && stage.state !== "in_progress" ? "border-primary bg-primary/5" : CARD_TONE_CLASS[EVALUATION_STATUS_TONES[stage.state]];
+            // other active stage takes the primary color: a wash as strong as that of a finished card beside it, and an
+            // outline of its own. The hairline keeps a pale pill a pill on any card.
+            const look = isActive && stage.state !== "in_progress" ? "border-primary bg-primary/10 ring-1 ring-primary" : CARD_TONE_CLASS[EVALUATION_STATUS_TONES[stage.state]];
             const cardClass = `flex min-w-0 flex-1 items-start gap-2 rounded-pms-control border p-3 [&_[data-slot=badge]]:border-current/25 ${layout.card} ${look}`;
             const content = (
               <>
@@ -161,7 +174,7 @@ interface ReviewAssessmentHeaderProps {
 export function ReviewAssessmentHeader({ review, goalsContent, hrefOf }: ReviewAssessmentHeaderProps) {
   return (
     <>
-      <StageCards stages={review.stages} hrefOf={hrefOf} />
+      <StageCards stages={review.stages} perspective={review.perspective} hrefOf={hrefOf} />
       <GoalsCard goals={review.goals} content={goalsContent} />
     </>
   );

@@ -125,7 +125,7 @@ describe("the deadline of the review cycles", () => {
     render(<ReviewCyclesTable rows={[cycle("Later", "2026-12-30"), cycle("None", null), cycle("Sooner", "2026-02-01")]} />);
     const user = userEvent.setup();
 
-    expect(sortButtons()).toHaveLength(1);
+    expect(sortButtons()).toHaveLength(7);
     expect(firstCells()).toEqual([expect.stringContaining("Later"), expect.stringContaining("None"), expect.stringContaining("Sooner")]);
 
     await user.click(screen.getByRole("button", { name: "Deadline" }));
@@ -135,6 +135,35 @@ describe("the deadline of the review cycles", () => {
     await user.click(screen.getByRole("button", { name: "Deadline" }));
     expect(header("Deadline")).toHaveAttribute("aria-sort", "descending");
     expect(firstCells()).toEqual([expect.stringContaining("Later"), expect.stringContaining("Sooner"), expect.stringContaining("None")]);
+  });
+});
+
+describe("the other headings of the review cycles", () => {
+  const row = (name: string, change: Partial<ReviewCycleListRowDto>): ReviewCycleListRowDto => ({ ...cycle(name, "2026-12-01"), ...change });
+  const ROWS = [
+    row("Bravo", { reviewType: "probationary", evaluationStart: "2026-07-01", participantCount: 10, assignmentCount: 4, submittedCount: 4, state: "completed" }),
+    row("Alpha", { reviewType: "standard", evaluationStart: "2026-01-01", participantCount: 2, assignmentCount: 0, submittedCount: 0, state: "draft" }),
+    row("Charlie", { reviewType: "360", evaluationStart: "2026-04-01", participantCount: 3, assignmentCount: 4, submittedCount: 1, state: "active" }),
+  ];
+  const names = () => screen.getAllByRole("row").slice(1).map((line) => within(line).getByRole("link").textContent);
+
+  it.each([
+    ["Cycle Name", ["Alpha", "Bravo", "Charlie"], ["Charlie", "Bravo", "Alpha"]],
+    ["Review Type", ["Charlie", "Bravo", "Alpha"], ["Alpha", "Bravo", "Charlie"]],
+    ["Review Period", ["Alpha", "Charlie", "Bravo"], ["Bravo", "Charlie", "Alpha"]],
+    ["Participants", ["Alpha", "Charlie", "Bravo"], ["Bravo", "Charlie", "Alpha"]],
+    // Alpha has no assessment yet, so it stays last both ways.
+    ["Progress", ["Charlie", "Bravo", "Alpha"], ["Bravo", "Charlie", "Alpha"]],
+    ["Status", ["Alpha", "Charlie", "Bravo"], ["Bravo", "Charlie", "Alpha"]],
+  ])("sorts by %s both ways", async (heading, ascending, descending) => {
+    render(<ReviewCyclesTable rows={ROWS} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole("button", { name: heading }));
+    expect(names()).toEqual(ascending);
+
+    await user.click(screen.getByRole("button", { name: heading }));
+    expect(names()).toEqual(descending);
   });
 });
 

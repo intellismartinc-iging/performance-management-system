@@ -1,169 +1,180 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CycleStagesStep } from "@/features/review-cycles/components/cycle-stages-step";
-import type { StageDraft } from "@/features/review-cycles/services/cycle-draft";
+import { newCycleDraft, type CycleDraft, type StageDraft } from "@/features/review-cycles/services/cycle-draft";
+import { EMPLOYEES } from "./peer-setup";
 
-const IGING = "284ddc9e-ebe4-468d-945f-fb18af72e622";
-const HR_1 = "6a685ca5-7613-4e80-a384-4ebe60263aa3";
-const HR_2 = "6293e9c7-6495-4555-85a9-1eccebc6d34c";
-
-const STAGES: StageDraft[] = [
-  { perspective: "self", deadline: "2027-04-07", evaluatorId: "" },
-  { perspective: "manager", deadline: "2027-04-14", evaluatorId: "" },
-  { perspective: "hr", deadline: "2027-04-21", evaluatorId: HR_1 },
-];
 const HR_EVALUATORS = [
-  { employeeId: IGING, name: "Iging DotTech" },
-  { employeeId: HR_1, name: "Lebron James" },
-  { employeeId: HR_2, name: "System Administrator" },
+  { employeeId: "iging", name: "Iging DotTech" },
+  { employeeId: "hr", name: "Lebron James" },
+  { employeeId: "admin", name: "System Administrator" },
 ];
+const stage = (perspective: StageDraft["perspective"], deadline = "", evaluatorId = ""): StageDraft => ({ perspective, deadline, evaluatorId });
+const SELF = stage("self", "2027-04-07");
+const MANAGER = stage("manager", "2027-04-14");
+const HR = stage("hr", "2027-04-21", "hr");
+const STAGES = [SELF, MANAGER, HR];
+const WITH_PEER = [SELF, MANAGER, stage("peer"), HR];
 
-function renderStep(overrides: Partial<Parameters<typeof CycleStagesStep>[0]> = {}) {
-  const onChange = vi.fn();
-  render(
-    <CycleStagesStep stages={STAGES} hrEvaluators={HR_EVALUATORS} participantIds={[IGING]} onChange={onChange} {...overrides} />,
-  );
-  return onChange;
+function renderStep(change: Partial<CycleDraft> = {}, errors: Record<string, string> = {}, hrEvaluators = HR_EVALUATORS) {
+  const onEdit = vi.fn();
+  const draft = { ...newCycleDraft(), stages: STAGES, participantIds: ["iging"], ...change };
+  render(<CycleStagesStep draft={draft} options={{ employees: EMPLOYEES, hrEvaluators }} onEdit={onEdit} errors={errors} />);
+  return onEdit;
 }
 
-describe("CycleStagesStep", () => {
-  it("shows the three stages in order, each with its deadline", () => {
+const card = (name: string) => within(screen.getByRole("region", { name }));
+const cardNames = () => screen.getAllByRole("region").map((one) => one.getAttribute("aria-label"));
+const numberOf = (name: string) => screen.getByRole("region", { name }).querySelector('[data-slot="stage-number"]')?.textContent ?? null;
+const contentOf = (name: string) =>
+  within(card(name).getByRole("list", { name: `Evaluation Content of ${name}` }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+const perspectivesOf = (onEdit: ReturnType<typeof vi.fn>) => (onEdit.mock.calls.at(-1)?.[0] as CycleDraft).stages.map((one) => one.perspective);
+
+describe("the stage cards", () => {
+  it("has a header, then a card for each stage in the order they unlock", () => {
     renderStep();
 
-    const headings = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(headings).toEqual(["1. Self-Assessment", "2. Managerial Assessment", "3. HR Assessment"]);
-    expect((screen.getByLabelText("Self-Assessment Deadline") as HTMLInputElement).value).toBe("2027-04-07");
-    expect((screen.getByLabelText("HR Assessment Deadline") as HTMLInputElement).value).toBe("2027-04-21");
+    expect(screen.getByRole("heading", { name: "Assessment Stages" })).toBeTruthy();
+    expect(cardNames()).toEqual(["Self-Assessment", "Manager Assessment", "Peer Assessment", "Upward Assessment", "HR Assessment"]);
+    expect((screen.getByLabelText(/^Self-Assessment Deadline/) as HTMLInputElement).value).toBe("2027-04-07");
+    expect((screen.getByLabelText(/^HR Assessment Deadline/) as HTMLInputElement).value).toBe("2027-04-21");
   });
 
-  it("explains who evaluates the self and manager stages: the employee, and the applied manager found at launch", () => {
+  it("numbers only the stages that run, as the server counts them", () => {
     renderStep();
 
-    expect(screen.getByText("Each employee evaluates themselves.")).toBeTruthy();
-    expect(screen.getByText("The manager of each employee at launch evaluates.")).toBeTruthy();
+    expect(["Self-Assessment", "Manager Assessment", "Peer Assessment", "HR Assessment"].map(numberOf)).toEqual([
+      "Stage 1",
+      "Stage 2",
+      null,
+      "Stage 3",
+    ]);
+  });
+
+  it("shows the message of a stage on its own card, whatever cards are off", () => {
+    renderStep({}, { "stages.2.deadline": "The deadline must be after the stage before it." });
+
+    expect(screen.getByLabelText(/^HR Assessment Deadline/).getAttribute("aria-invalid")).toBe("true");
+    expect(card("HR Assessment").getByText("The deadline must be after the stage before it.")).toBeTruthy();
+  });
+
+  it("marks self, manager, and HR as required, and offers peer and upward with a box", () => {
+    renderStep();
+
+    for (const name of ["Self-Assessment", "Manager Assessment", "HR Assessment"]) {
+      expect(card(name).getByText("Required")).toBeTruthy();
+      expect(card(name).queryByRole("checkbox")).toBeNull();
+    }
+    expect(screen.getByRole("checkbox", { name: "Include peer assessment" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Include upward assessment" })).not.toBeChecked();
+    expect(card("Peer Assessment").queryByLabelText(/Deadline/)).toBeNull();
+  });
+
+  it("adds a peer stage before the HR stage, and keeps what is typed", async () => {
+    const onEdit = renderStep();
+
+    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Include peer assessment" }));
+
+    expect(perspectivesOf(onEdit)).toEqual(["self", "manager", "peer", "hr"]);
+    expect((onEdit.mock.calls.at(-1)?.[0] as CycleDraft).stages[0]).toEqual(SELF);
+  });
+
+  it("removes a peer stage that is unchecked", async () => {
+    const onEdit = renderStep({ stages: WITH_PEER });
+
+    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Include peer assessment" }));
+
+    expect(perspectivesOf(onEdit)).toEqual(["self", "manager", "hr"]);
   });
 
   it("reports the stage whose deadline changed, and keeps the others", async () => {
-    const onChange = renderStep({ stages: [{ ...STAGES[0]!, deadline: "" }, STAGES[1]!, STAGES[2]!] });
+    const onEdit = renderStep({ stages: [stage("self"), MANAGER, HR] });
 
-    await userEvent.setup().type(screen.getByLabelText("Self-Assessment Deadline"), "2027-04-08");
+    await userEvent.setup().type(screen.getByLabelText(/^Self-Assessment Deadline/), "2027-04-08");
 
-    const [stages] = onChange.mock.calls.at(-1) as [StageDraft[]];
-    expect(stages.map((stage) => stage.perspective)).toEqual(["self", "manager", "hr"]);
-    expect(stages[1]).toEqual(STAGES[1]);
+    const { stages } = onEdit.mock.calls.at(-1)?.[0] as CycleDraft;
+    expect(stages.map((one) => one.perspective)).toEqual(["self", "manager", "hr"]);
+    expect(stages[1]).toEqual(MANAGER);
     expect(stages[0]?.deadline).not.toBe("");
   });
 
-  it("offers the HR evaluators, without the employees that are participants of the cycle", async () => {
+  it("asks for the goal deadlines on the self card, also when goals are not chosen", () => {
+    renderStep({ usesGoals: false });
+
+    expect(card("Self-Assessment").getByLabelText(/^Manager Verification Deadline/)).toBeTruthy();
+  });
+
+  it("shows what each stage answers: peers and direct reports never read the goals", () => {
+    renderStep({ stages: [SELF, MANAGER, stage("peer"), stage("upward"), HR] });
+
+    const both = ["Goals Performance", "Behavioral Performance"];
+    expect(["Self-Assessment", "Manager Assessment", "HR Assessment"].map(contentOf)).toEqual([both, both, both]);
+    expect(["Peer Assessment", "Upward Assessment"].map(contentOf)).toEqual([["Behavioral Performance"], ["Behavioral Performance"]]);
+  });
+
+  it("says when an anonymous stage has nothing to assess", () => {
+    renderStep({ stages: WITH_PEER, usesBehavioral: false });
+
+    expect(card("Peer Assessment").getByText("Behavioral Performance is not chosen, so this stage has nothing to assess.")).toBeTruthy();
+    expect(contentOf("Self-Assessment")).toEqual(["Goals Performance"]);
+  });
+});
+
+describe("the HR evaluator", () => {
+  it("offers the HR administrators who are not participants", async () => {
     const user = userEvent.setup();
     renderStep();
 
-    await user.click(screen.getByRole("combobox", { name: "HR evaluator" }));
+    await user.click(card("HR Assessment").getByRole("combobox", { name: "HR evaluator" }));
 
     expect(await screen.findByRole("option", { name: "System Administrator" })).toBeTruthy();
     expect(screen.queryByRole("option", { name: "Iging DotTech" })).toBeNull();
   });
 
   it("reports the HR evaluator that HR picks", async () => {
-    const onChange = renderStep();
+    const onEdit = renderStep();
     const user = userEvent.setup();
 
     await user.click(screen.getByRole("combobox", { name: "HR evaluator" }));
     await user.click(await screen.findByRole("option", { name: "System Administrator" }));
 
-    const [stages] = onChange.mock.calls.at(-1) as [StageDraft[]];
-    expect(stages[2]?.evaluatorId).toBe(HR_2);
+    expect((onEdit.mock.calls.at(-1)?.[0] as CycleDraft).stages[2]?.evaluatorId).toBe("admin");
   });
 
   it("says when no HR evaluator is available", () => {
-    renderStep({ hrEvaluators: [] });
+    renderStep({}, {}, []);
 
     expect(screen.getByText("No HR administrator of this company is available to evaluate.")).toBeTruthy();
   });
-
-  it("shows the message of a stage under its field, and marks the field invalid", () => {
-    renderStep({ errors: { "stages.1.deadline": "The deadline must be after the stage before it." } });
-
-    expect(screen.getByLabelText("Managerial Assessment Deadline").getAttribute("aria-invalid")).toBe("true");
-    expect(screen.getByText("The deadline must be after the stage before it.")).toBeTruthy();
-  });
 });
 
-describe("peer and upward stages", () => {
-  const MARIA = "00000000-0000-0000-0000-000000000022";
-  const BOSS = "00000000-0000-0000-0000-000000000026";
-  const EMPLOYEES = [
-    { employeeId: IGING, name: "Iging DotTech", managerId: BOSS },
-    { employeeId: HR_1, name: "Lebron James", managerId: null },
-    { employeeId: HR_2, name: "System Administrator", managerId: null },
-    { employeeId: MARIA, name: "Maria Santos", managerId: null },
-    { employeeId: BOSS, name: "Ramon Reyes", managerId: null },
-  ];
-  const anonymous = (change: object = {}) => ({
-    employees: EMPLOYEES,
-    choices: {},
-    minimum: "3",
-    onChange: vi.fn(),
-    onMinimumChange: vi.fn(),
-    ...change,
-  });
-  const withPeer: StageDraft[] = [STAGES[0]!, { perspective: "peer", deadline: "", evaluatorId: "" }, STAGES[2]!];
+describe("the peers and the anonymity minimum", () => {
+  it("has the peer block in the chosen peer card", () => {
+    renderStep({ stages: WITH_PEER });
 
-  it("adds a peer stage and an upward stage before the HR stage", async () => {
-    const onChange = renderStep({ peers: anonymous() });
-
-    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Include peer assessment" }));
-    expect((onChange.mock.calls.at(-1)?.[0] as StageDraft[]).map((stage) => stage.perspective)).toEqual(["self", "manager", "peer", "hr"]);
-    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Include upward assessment" }));
-    expect((onChange.mock.calls.at(-1)?.[0] as StageDraft[]).map((stage) => stage.perspective)).toEqual(["self", "manager", "upward", "hr"]);
+    expect(card("Peer Assessment").getByRole("button", { name: "Assign Peers per Employee" })).toBeTruthy();
+    expect(card("Peer Assessment").getByLabelText("Anonymity Minimum")).toBeTruthy();
   });
 
-  it("removes a stage that is unchecked", async () => {
-    const onChange = renderStep({ stages: withPeer, peers: anonymous() });
+  it("holds the minimum in the upward card when there is no peer stage", () => {
+    renderStep({ stages: [SELF, MANAGER, stage("upward"), HR] }, { anonymityThreshold: "Use 2 or more." });
 
-    await userEvent.setup().click(screen.getByRole("checkbox", { name: "Include peer assessment" }));
-
-    expect((onChange.mock.calls.at(-1)?.[0] as StageDraft[]).map((stage) => stage.perspective)).toEqual(["self", "hr"]);
+    expect(card("Upward Assessment").getByLabelText("Anonymity Minimum").getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByText("Use 2 or more.")).toBeTruthy();
   });
 
-  it("asks for the peers of each participant, without themselves, and the anonymity minimum", async () => {
-    const peers = anonymous();
-    renderStep({ stages: withPeer, peers });
-    const user = userEvent.setup();
+  it("asks the minimum once, with both anonymous stages", () => {
+    renderStep({ stages: [SELF, MANAGER, stage("peer"), stage("upward"), HR] });
 
-    expect(screen.getByText("Iging DotTech: 0 peers chosen")).toBeTruthy();
-    expect(screen.queryByRole("checkbox", { name: "Iging DotTech" })).toBeNull();
-    await user.click(screen.getByRole("checkbox", { name: "Maria Santos" }));
-
-    expect(peers.onChange).toHaveBeenCalledWith({ [IGING]: [MARIA] });
-    expect((screen.getByLabelText("Anonymity Minimum") as HTMLInputElement).value).toBe("3");
+    expect(screen.getAllByLabelText("Anonymity Minimum")).toHaveLength(1);
   });
 
-  it("leaves out the manager of the participant and the HR administrators, who read the results (D12)", () => {
-    renderStep({ stages: withPeer, peers: anonymous() });
-
-    expect(screen.getByRole("checkbox", { name: "Maria Santos" })).toBeTruthy();
-    for (const name of ["Ramon Reyes", "Lebron James", "System Administrator"]) {
-      expect(screen.queryByRole("checkbox", { name: new RegExp(name) })).toBeNull();
-    }
-  });
-
-  it("still shows a saved peer who cannot be one, so HR can remove them (D12)", async () => {
-    const peers = anonymous({ choices: { [IGING]: [BOSS] } });
-    renderStep({ stages: withPeer, peers });
-
-    const saved = screen.getByRole("checkbox", { name: "Ramon Reyes (cannot be a peer)" });
-    expect(saved).toBeChecked();
-    await userEvent.setup().click(saved);
-
-    expect(peers.onChange).toHaveBeenCalledWith({ [IGING]: [] });
-  });
-
-  it("shows no peer choice and no minimum without such a stage", () => {
-    renderStep({ peers: anonymous() });
+  it("shows no minimum without such a stage", () => {
+    renderStep();
 
     expect(screen.queryByLabelText("Anonymity Minimum")).toBeNull();
-    expect(screen.queryByText(/peers chosen/)).toBeNull();
   });
 });

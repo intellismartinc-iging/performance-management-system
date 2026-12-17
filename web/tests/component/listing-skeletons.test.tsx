@@ -19,7 +19,7 @@ import { FilesSkeleton } from "@/features/employee-files/components/files-skelet
 import { NoticeTable } from "@/features/employee-files/components/file-tables";
 import { PlanList } from "@/features/pip/components/plan-list";
 import { PipListSkeleton } from "@/features/pip/components/pip-list-skeleton";
-import { StaffPlanList, STAFF_METRICS_CLASS } from "@/features/pip/components/staff-plan-list";
+import { StaffPlanList } from "@/features/pip/components/staff-plan-list";
 import { WorkspaceRoleProvider } from "@/hooks/use-workspace-role";
 import type { WorkspaceRole } from "@/types/role";
 import { RECORD } from "../utils/employee-fixtures";
@@ -172,25 +172,26 @@ describe("the 202 Files skeleton", () => {
 });
 
 describe("the PIP skeleton", () => {
-  it("shows staff the four counts in the real grid, a search with one filter, the six headings, and a pager", () => {
+  it("shows staff a search with one filter, the six headings at the height of a sort button, and a pager, with no counts", () => {
     const real = realHeadings(<StaffPlanList plans={[]} names={new Map()} />);
 
     const { container } = render(asRole("hr", <PipListSkeleton />));
 
     expect(headings(container)).toEqual(real);
-    const metrics = container.querySelector('[data-slot="skeleton-metrics"]')!;
-    expect(metrics).toHaveClass(...STAFF_METRICS_CLASS.split(" "));
-    expect(metrics.children).toHaveLength(4);
+    expect(container.querySelector('[data-slot="skeleton-metrics"]')).toBeNull();
     expect(filterWords(container)).toEqual(["All Plans"]);
+    expect(container.querySelector('[class*="[&_thead_th]:h-11.25"]')).not.toBeNull();
+    expect(container.querySelector("table")).toHaveClass("sm:[&_td]:px-3");
     expect(bodyRows(container)).toHaveLength(10);
     expect(container.querySelector('[data-slot="skeleton-pager"]')).not.toBeNull();
-    expect(screen.getByRole("status")).toHaveClass("gap-pms-section");
+    expect(screen.getByRole("status")).not.toHaveClass("gap-pms-section");
   });
 
   it("gives a manager the same shape", () => {
     const { container } = render(asRole("manager", <PipListSkeleton />));
 
-    expect(container.querySelector('[data-slot="skeleton-metrics"]')).not.toBeNull();
+    expect(filterWords(container)).toEqual(["All Plans"]);
+    expect(headings(container)).toHaveLength(6);
   });
 
   it("shows an employee My Plans: the heading, the Open and Closed tabs, the four headings, and no pager", () => {
