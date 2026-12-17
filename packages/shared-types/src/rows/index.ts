@@ -13,6 +13,7 @@ export * from "./behavioral-templates.row.js";
 export * from "./cycle-participants.row.js";
 export * from "./cycle-peer-evaluators.row.js";
 export * from "./cycle-result-visibility.row.js";
+export * from "./cycle-stage-visibility.row.js";
 export * from "./cycle-stages.row.js";
 export * from "./cycles.row.js";
 export * from "./employees.row.js";

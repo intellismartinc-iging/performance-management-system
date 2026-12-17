@@ -82,6 +82,23 @@ function table(sql, name) {
   );
 }
 
+test("the stage visibility migration matches the schema and preserves legacy rows", () => {
+  const name = "cycle_stage_visibility";
+  const definition = table(readSchema(), name);
+  assert.match(definition, /cycle_id\s+uuid NOT NULL REFERENCES pms\.cycles\(cycle_id\) ON DELETE CASCADE/);
+  assert.match(definition, /perspective\s+text NOT NULL CHECK \(perspective IN \('self','manager','hr','peer','upward'\)\)/);
+  assert.match(definition, /employee_visible\s+boolean NOT NULL/);
+  assert.match(definition, /manager_visible\s+boolean NOT NULL/);
+  assert.match(definition, /PRIMARY KEY \(cycle_id, perspective\)/);
+  const migration = readFileSync(
+    new URL("./migrations/2026-12-16-stage-visibility.sql", import.meta.url),
+    "utf8",
+  );
+  assert.equal(table(migration, name), definition.replaceAll("\r\n", "\n"));
+  assert.match(migration, /^BEGIN;[\s\S]+^COMMIT;/m);
+  assert.doesNotMatch(migration, /\b(?:INSERT INTO|DELETE FROM|ALTER TABLE|UPDATE pms\.)\b/i);
+});
+
 test("an indicator stores its matrix kind, title and threshold type", () => {
   const sql = readFileSync(
     new URL("./schema/kpi-goals.sql", import.meta.url),

@@ -50,3 +50,7 @@ test("a result refuses a score outside zero to five, and drops what the contract
   const parsed = shared.resultDetailSchema.parse({ ...DETAIL, evaluatorIds: [guid(1)] });
   assert.equal("evaluatorIds" in parsed, false);
 });
+
+test("a partial result keeps the disclosure flag through parsing", () => {
+  assert.equal(shared.resultDetailSchema.parse({ ...DETAIL, isPartial: true }).isPartial, true);
+});

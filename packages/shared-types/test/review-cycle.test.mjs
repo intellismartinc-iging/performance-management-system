@@ -72,6 +72,24 @@ const CREATE_BASE = {
 };
 const EMPLOYEE = "00000000-0000-0000-0000-000000000021";
 
+test("optional stage visibility carries exactly one strict cell pair per configured stage", () => {
+  const self = { perspective: "self", employeeVisible: true, managerVisible: false };
+  const hr = { perspective: "hr", employeeVisible: false, managerVisible: true };
+  const stageVisibility = [self, hr];
+  const schema = shared.createReviewCycleRequestSchema;
+  assert.deepEqual(schema.parse({ ...CREATE_BASE, stageVisibility }).stageVisibility, stageVisibility);
+  assert.equal(schema.parse(CREATE_BASE).stageVisibility, undefined);
+  for (const invalid of [
+    null, [], [self], [self, self], [self, { ...hr, perspective: "peer" }],
+    [self, { ...hr, hrVisible: false }], [self, { ...hr, managerVisible: "true" }],
+  ]) {
+    assert.equal(schema.safeParse({ ...CREATE_BASE, stageVisibility: invalid }).success, false);
+  }
+  const stages = CREATE_BASE.stages.map((stage) => ({ ...stage, perspective: "self" }));
+  assert.equal(schema.safeParse({ ...CREATE_BASE, stages, stageVisibility: [self] }).success, false);
+  assert.deepEqual(shared.reviewCycleDetailSchema.shape.stageVisibility.parse(stageVisibility), stageVisibility);
+});
+
 test("the create request carries the participants, each with an optional KPI and behavioral template, and defaults to none", () => {
   const empty = shared.createReviewCycleRequestSchema.parse(CREATE_BASE);
   assert.deepEqual(empty.participants, []);
@@ -262,6 +280,11 @@ test("the participants of a cycle say who answers each stage and where each assi
   assert.equal(shared.reviewCycleParticipantsSchema.safeParse([unknown]).success, true);
   const badState = { ...PARTICIPANT, assignments: [{ ...PARTICIPANT.assignments[0], state: "done" }] };
   assert.equal(shared.reviewCycleParticipantsSchema.safeParse([badState]).success, false);
+});
+
+test("a participant keeps the mark of the signed-in person, so the web can hide the reopening", () => {
+  const [row] = shared.reviewCycleParticipantsSchema.parse([{ ...PARTICIPANT, isCaller: true }]);
+  assert.equal(row.isCaller, true);
 });
 
 const STAGE_ID = "00000000-0000-0000-0000-000000000151";

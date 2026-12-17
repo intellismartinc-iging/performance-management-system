@@ -33,3 +33,12 @@ CREATE TABLE IF NOT EXISTS pms.cycle_result_visibility (
     manager_visible  boolean NOT NULL DEFAULT true,
     earlier_answers_visible boolean NOT NULL DEFAULT false
 );
+
+-- Post-release visibility for each assessment. Cycles without rows keep their legacy settings.
+CREATE TABLE IF NOT EXISTS pms.cycle_stage_visibility (
+    cycle_id         uuid NOT NULL REFERENCES pms.cycles(cycle_id) ON DELETE CASCADE,
+    perspective      text NOT NULL CHECK (perspective IN ('self','manager','hr','peer','upward')),
+    employee_visible boolean NOT NULL,
+    manager_visible  boolean NOT NULL,
+    PRIMARY KEY (cycle_id, perspective)
+);

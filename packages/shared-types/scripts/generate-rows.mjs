@@ -40,6 +40,7 @@ const ENUM_COLUMNS = {
   "cycles.review_type": "reviewTypeSchema",
   "cycles.state": "cycleStatusSchema",
   "cycle_stages.perspective": "evaluatorTypeSchema",
+  "cycle_stage_visibility.perspective": "evaluatorTypeSchema",
   "accomplishments.status": "accomplishmentStatusSchema",
   "assignments.state": "evaluationStatusSchema",
   "assignment_responses.status": "responseStatusSchema",

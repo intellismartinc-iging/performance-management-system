@@ -86,6 +86,7 @@ export type ResultBehaviorDto = z.infer<typeof resultBehaviorSchema>;
 
 /** GET /results/:participantId. A component with weight zero is null: it does not apply. */
 export const resultDetailSchema = resultRowSchema.extend({
+  isPartial: z.boolean().optional(),
   evaluationStart: dateOnlySchema,
   evaluationEnd: dateOnlySchema,
   goalsWeight: z.number(),
