@@ -13,6 +13,7 @@ import { ReviewCyclesController } from './controllers/review-cycles.controller.j
 import { ResultsController } from './controllers/results.controller.js';
 import { ReviewsController } from './controllers/reviews.controller.js';
 import { CycleResultVisibility } from './entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from './entities/cycle-stage-visibility.entity.js';
 import { CyclePeerEvaluator } from './entities/cycle-peer-evaluator.entity.js';
 import { EvaluationSnapshot } from './entities/evaluation-snapshot.entity.js';
 import { CycleActivationService } from './services/cycle-activation.service.js';
@@ -74,6 +75,7 @@ import { ReviewAssessmentService } from './services/review-assessment.service.js
       EvaluationSnapshot,
       CyclePeerEvaluator,
       CycleResultVisibility,
+      CycleStageVisibility,
       KpiIndicator,
       KpiIndicatorScale,
       KpiIndicatorMatrixRow,

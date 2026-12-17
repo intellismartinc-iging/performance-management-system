@@ -27,6 +27,7 @@ import { Accomplishment } from '../../review-cycles/entities/accomplishment.enti
 import { Assignment } from '../../review-cycles/entities/assignment.entity.js';
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
 import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../../review-cycles/entities/cycle-stage-visibility.entity.js';
 import { CycleStage } from '../../review-cycles/entities/cycle-stage.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
@@ -84,6 +85,7 @@ export function world() {
       snapshot('p-out', FOREIGN, evidence('Olga Cruz', 'Elsewhere'), {}),
     ] }],
     [CycleResultVisibility, { key: 'cycleId', rows: [] }],
+    [CycleStageVisibility, { key: 'perspective', rows: [] }],
     [CycleStage, { key: 'stageId', rows: [] }],
     [Assignment, { key: 'assignmentId', rows: [] }],
     [Accomplishment, { key: 'accomplishmentId', rows: [] }],

@@ -10,7 +10,9 @@ import { CompanyResolver } from '../../kpi-goals/services/company-resolver.servi
 import { CycleParticipant } from '../entities/cycle-participant.entity.js';
 import { Cycle } from '../entities/cycle.entity.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
-import { readersOf, readsAfterRelease, UNCHOSEN, type Readers } from './result-readers.js';
+import { readersOf, readsAfterRelease, releasedResultAccess, type ResultVisibility } from './result-readers.js';
+import { resultVisibilityOf } from './result-visibility.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { EvaluationSnapshot } from '../entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { Assignment } from '../entities/assignment.entity.js';
@@ -29,7 +31,7 @@ export interface Found {
   employeeId: string;
 }
 
-function rowOf({ snapshot, cycle }: Found): ResultRowDto {
+function rowOf({ snapshot, cycle }: Found, full: boolean): ResultRowDto {
   const { employeeName, position, department } = snapshot.evidenceJson;
   return {
     participantId: snapshot.participantId,
@@ -38,9 +40,9 @@ function rowOf({ snapshot, cycle }: Found): ResultRowDto {
     employeeName,
     position,
     department,
-    goalsScore: snapshot.goalsComponentScore,
-    behavioralScore: snapshot.behavioralComponentScore,
-    overallScore: snapshot.overallScore,
+    goalsScore: full ? snapshot.goalsComponentScore : null,
+    behavioralScore: full ? snapshot.behavioralComponentScore : null,
+    overallScore: full ? snapshot.overallScore : null,
     finalizedAt: (snapshot.finalizedAt as Date).toISOString(),
     releasedAt: snapshot.releasedAt?.toISOString() ?? null,
   };
@@ -51,12 +53,33 @@ const byName = (a: ResultRowDto, b: ResultRowDto) =>
 
 /**
  * Who may read a result (PRD Res-003): the employee and the current manager once it is
- * released, an HR administrator of the company from finalization on. Nobody reads their own
- * result before its release, an administrator included.
+ * released, and an HR administrator of the company from finalization on for other employees.
+ * For their own released result, an administrator uses the Employee visibility choices.
  */
-export function canRead(viewer: Viewer, { snapshot, employeeId }: Found, team: ReadonlySet<string>, readers: Readers = UNCHOSEN): boolean {
-  const isOpened = snapshot.releasedAt !== null && readsAfterRelease({ actorId: viewer.actorId, employeeId, team, readers });
-  return isOpened || (viewer.isAdmin && employeeId !== viewer.actorId);
+export function resultAccess(viewer: Viewer, { snapshot, employeeId }: Found, team: ReadonlySet<string>, visibility?: ResultVisibility) {
+  if (viewer.isAdmin && employeeId !== viewer.actorId) return 'full';
+  if (snapshot.releasedAt === null) return 'none';
+  return releasedResultAccess({ actorId: viewer.actorId, employeeId, team }, visibility);
+}
+
+function partialEvidence(found: Found, viewer: Viewer, team: ReadonlySet<string>, visibility: ResultVisibility) {
+  const { behavioral } = found.snapshot.evidenceJson;
+  if (!behavioral) return { isPartial: true, goals: null, behavioral: null };
+  const reader = { actorId: viewer.actorId, employeeId: found.employeeId, team, readers: visibility.readers };
+  const allowed = new Set(visibility.stages.filter((stage) => readsAfterRelease(reader, stage, visibility.matrix)));
+  return {
+    isPartial: true,
+    goals: null,
+    behavioral: {
+      ...behavioral,
+      assessments: behavioral.assessments.filter(({ perspective }) => allowed.has(perspective)),
+      feedback: behavioral.feedback.filter(({ perspective }) => allowed.has(perspective)),
+      questions: behavioral.questions.flatMap((question) => {
+        const ratings = question.ratings.filter(({ perspective }) => allowed.has(perspective));
+        return ratings.length ? [{ ...question, ratings }] : [];
+      }),
+    },
+  };
 }
 
 /** Finalization and release change a cycle, so they are for an HR administrator with an employee record. */
@@ -90,7 +113,6 @@ export class ResultsService {
     @InjectRepository(ManagerAssignment) private readonly managers: Repository<ManagerAssignment>,
     @InjectRepository(EmployeeDomain) private readonly employees: Repository<EmployeeDomain>,
     @InjectRepository(User) private readonly users: Repository<User>,
-    @InjectRepository(CycleResultVisibility) private readonly visibility: Repository<CycleResultVisibility>,
     private readonly companies: CompanyResolver,
     private readonly dataSource: DataSource,
   ) {}
@@ -143,15 +165,20 @@ export class ResultsService {
       await manager.getRepository(Cycle).save({ ...cycle, releasedAt });
       const visibility = manager.getRepository(CycleResultVisibility);
       // A release chooses who reads the results. What later reviewers read stays as the cycle holds it.
+      const matrix = await manager.getRepository(CycleStageVisibility).find({ where: { cycleId } });
       const { employeeVisible, managerVisible } = chosen;
-      const readers = readersOf({ employeeVisible, managerVisible }, await visibility.findOne({ where: { cycleId } }));
+      const readers = readersOf(matrix.length ? {} : { employeeVisible, managerVisible }, await visibility.findOne({ where: { cycleId } }));
       await visibility.save({ cycleId, ...readers });
       await recordAudit(manager, {
         entityId: cycleId,
         action: 'released',
         actorId: viewer.actorId,
         beforeJson: { releasedAt: null },
-        afterJson: { releasedAt: releasedAt.toISOString(), resultCount: snapshots.length, ...readers },
+        afterJson: {
+          releasedAt: releasedAt.toISOString(), resultCount: snapshots.length, ...readers,
+          ...(matrix.length > 0 && { stageVisibility: matrix.map(({ perspective, employeeVisible, managerVisible }) =>
+            ({ perspective, employeeVisible, managerVisible })) }),
+        },
       });
     });
 
@@ -182,12 +209,15 @@ export class ResultsService {
     if (!snapshot || !cycle || !participant) throw new NotFoundException(NOT_FOUND);
 
     const found = { snapshot, cycle, employeeId: participant.employeeId };
-    const visibility = await this.visibilityOf([snapshot]);
-    if (!canRead(viewer, found, await this.teamOf(viewer), visibility.get(cycle.cycleId))) throw new NotFoundException(NOT_FOUND);
+    const [team, choices] = await Promise.all([this.teamOf(viewer), this.visibilityOf([snapshot])]);
+    const visibility = choices.get(cycle.cycleId);
+    const access = resultAccess(viewer, found, team, visibility);
+    if (access === 'none') throw new NotFoundException(NOT_FOUND);
     // The contract names what leaves the server: anything else in the stored evidence is dropped.
     return resultDetailSchema.parse({
       ...snapshot.evidenceJson,
-      ...rowOf(found),
+      ...(access === 'partial' && visibility && partialEvidence(found, viewer, team, visibility)),
+      ...rowOf(found, access === 'full'),
       evaluationStart: cycle.evaluationStart,
       evaluationEnd: cycle.evaluationEnd,
     });
@@ -211,17 +241,15 @@ export class ResultsService {
         const employeeId = employeeOf.get(snapshot.participantId);
         if (!cycle || !employeeId) return [];
         const found = { snapshot, cycle, employeeId };
-        return canRead(viewer, found, team, visibility.get(cycle.cycleId)) ? [rowOf(found)] : [];
+        const access = resultAccess(viewer, found, team, visibility.get(cycle.cycleId));
+        return access === 'none' ? [] : [rowOf(found, access === 'full')];
       })
       .sort(byName);
   }
 
   /** The stored choice of each released cycle. Nothing is read before a release. */
-  private async visibilityOf(snapshots: EvaluationSnapshot[]): Promise<Map<string, CycleResultVisibility>> {
-    const released = [...new Set(snapshots.filter((row) => row.releasedAt !== null).map((row) => row.cycleId))];
-    if (released.length === 0) return new Map();
-    const rows = await this.visibility.find({ where: { cycleId: In(released) } });
-    return new Map(rows.map((row) => [row.cycleId, row]));
+  private visibilityOf(snapshots: EvaluationSnapshot[]) {
+    return resultVisibilityOf(this.dataSource, snapshots.filter((row) => row.releasedAt !== null).map((row) => row.cycleId));
   }
 
   private async teamOf({ company, actorId }: Viewer): Promise<Set<string>> {

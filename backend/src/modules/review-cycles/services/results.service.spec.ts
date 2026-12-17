@@ -26,6 +26,7 @@ import { EvaluationSnapshot } from '../entities/evaluation-snapshot.entity.js';
 import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { table, type Row } from '../testing/memory-table-spec.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { ResultsService } from './results.service.js';
 
 const COMPANY = 'Mayon Consolidated Inc.';
@@ -154,6 +155,7 @@ function world() {
     snapshots: table('snapshotId', [] as Row[]),
     audit: table('eventId', [] as Row[]),
     visibility: table('cycleId', [] as Row[]),
+    stageVisibility: table('perspective', [] as Row[]),
   };
 }
 
@@ -202,6 +204,7 @@ describe('ResultsService', () => {
       [EvaluationSnapshot, db.snapshots],
       [AuditEvent, db.audit],
       [CycleResultVisibility, db.visibility],
+      [CycleStageVisibility, db.stageVisibility],
     ];
     dataSource.transaction.mockReset().mockImplementation(async (run: (manager: unknown) => unknown) =>
       run({ getRepository: (entity: unknown) => new Map(tables).get(entity) }),
@@ -212,13 +215,94 @@ describe('ResultsService', () => {
         ...tables.map(([entity, value]) => ({ provide: getRepositoryToken(entity as never), useValue: value })),
         { provide: getRepositoryToken(User), useValue: users },
         { provide: CompanyResolver, useValue: resolver },
-        { provide: DataSource, useValue: dataSource },
+        { provide: DataSource, useValue: { ...dataSource, getRepository: (entity: unknown) => new Map(tables).get(entity) } },
       ],
     }).compile();
     service = moduleRef.get(ResultsService);
   });
 
   afterEach(() => vi.useRealTimers());
+
+  it('projects mixed stage access for a subject, including an HR administrator', async () => {
+    db.stageVisibility.rows.push(
+      { cycleId: CYCLE, perspective: 'self', employeeVisible: false, managerVisible: true },
+      { cycleId: CYCLE, perspective: 'manager', employeeVisible: true, managerVisible: false },
+    );
+    await finalize();
+    await service.release('admin', CYCLE, { employeeVisible: true, managerVisible: true });
+
+    expect(await service.list('ana')).toEqual([
+      expect.objectContaining({ participantId: P_ANA, overallScore: null, goalsScore: null, behavioralScore: null }),
+    ]);
+    const detail = resultDetailSchema.parse(await service.get('ana', P_ANA));
+    expect(detail).toMatchObject({ isPartial: true, goals: null, overallScore: null });
+    expect(detail.behavioral?.assessments.map(({ perspective }) => perspective)).toEqual(['manager']);
+    expect(detail.behavioral?.questions[0]?.ratings.map(({ perspective }) => perspective)).toEqual(['manager']);
+    expect(JSON.stringify(detail)).not.toContain('Steady.');
+    expect((await service.get('boss', P_ANA)).behavioral?.assessments.map(({ perspective }) => perspective)).toEqual(['self']);
+    await expect(service.get('outsider', P_ANA)).rejects.toBeInstanceOf(NotFoundException);
+    expect((await service.get('admin', P_ANA)).overallScore).toBe(4);
+    expect(await service.get('admin-ana', P_ANA)).toEqual(detail);
+    expect(await service.list('admin-ana')).toEqual([
+      expect.objectContaining({ participantId: P_ANA, overallScore: null, goalsScore: null, behavioralScore: null }),
+      expect.objectContaining({ participantId: P_BEN, overallScore: 1.5 }),
+    ]);
+  });
+
+  it('hides an HR administrator’s own result when every Employee cell is off', async () => {
+    db.stageVisibility.rows.push(
+      { cycleId: CYCLE, perspective: 'self', employeeVisible: false, managerVisible: true },
+      { cycleId: CYCLE, perspective: 'manager', employeeVisible: false, managerVisible: true },
+    );
+    await finalize();
+    await release();
+
+    expect((await service.list('admin-ana')).map(({ participantId }) => participantId)).toEqual([P_BEN]);
+    await expect(service.get('admin-ana', P_ANA)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('denies a missing matrix stage and restores the frozen scores when every stage is allowed', async () => {
+    db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'self', employeeVisible: true, managerVisible: true });
+    await finalize();
+    await release();
+    expect((await service.get('boss', P_ANA)).overallScore).toBeNull();
+    db.stageVisibility.rows.push({ cycleId: CYCLE, perspective: 'manager', employeeVisible: true, managerVisible: true });
+    expect((await service.get('boss', P_ANA)).overallScore).toBe(4);
+    db.managers.rows.length = 0;
+    await expect(service.get('boss', P_ANA)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('keeps allowed peer ratings pooled and withholds a group below the anonymity minimum', async () => {
+    set(db.cycles.rows, 'cycleId', CYCLE, { anonymityThreshold: 2 });
+    db.stages.rows.push({ stageId: 'peer', cycleId: CYCLE, perspective: 'peer', sortOrder: 3 });
+    db.assignments.rows.push(
+      assignment(305, P_ANA, BEN, 'peer'), assignment(306, P_ANA, guid(82), 'peer'),
+      assignment(307, P_BEN, ANA, 'peer'),
+    );
+    db.responses.rows.push(
+      response(407, guid(305), 1, { [RATE]: 4, [NOTE]: 'Peer group feedback.' }),
+      response(408, guid(306), 1, { [RATE]: 2 }),
+      response(409, guid(307), 1, { [RATE]: 5, [NOTE]: 'Under threshold.' }),
+    );
+    db.stageVisibility.rows.push(
+      { cycleId: CYCLE, perspective: 'self', employeeVisible: false, managerVisible: false },
+      { cycleId: CYCLE, perspective: 'manager', employeeVisible: false, managerVisible: false },
+      { cycleId: CYCLE, perspective: 'peer', employeeVisible: true, managerVisible: true },
+    );
+    await finalize();
+    await release();
+
+    expect((await service.get('ana', P_ANA)).behavioral).toMatchObject({
+      assessments: [{ perspective: 'peer', evaluatorName: null, submittedAt: null, rating: 3 }],
+      feedback: [{ perspective: 'peer', evaluatorName: null, text: 'Peer group feedback.' }],
+    });
+    const thin = (await service.get('ben', P_BEN)).behavioral;
+    expect(thin).toMatchObject({
+      assessments: [{ perspective: 'peer', rating: null, isWithheld: true }],
+      questions: [],
+      feedback: [],
+    });
+  });
 
   describe('finalize', () => {
     it('saves one snapshot for each participant, with the scores of the frozen rules', async () => {

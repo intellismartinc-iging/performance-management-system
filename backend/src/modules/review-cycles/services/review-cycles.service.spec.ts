@@ -22,6 +22,7 @@ import { ManagerAssignment } from '../entities/manager-assignment.entity.js';
 import { User } from '../../auth/entities/user.entity.js';
 import { resolveParticipants } from './participant-resolver.js';
 import { CycleResultVisibility } from '../entities/cycle-result-visibility.entity.js';
+import { CycleStageVisibility } from '../entities/cycle-stage-visibility.entity.js';
 import { ReviewCyclesService } from './review-cycles.service.js';
 
 vi.mock('./participant-resolver.js', () => ({ resolveParticipants: vi.fn(async () => []) }));
@@ -94,6 +95,7 @@ describe('ReviewCyclesService', () => {
   let accomplishments: MockRepo<Accomplishment>;
   let peers: MockRepo<CyclePeerEvaluator>;
   let visibility: MockRepo<CycleResultVisibility>;
+  let stageChoices: MockRepo<CycleStageVisibility>;
   const resolver = { resolveAccount: vi.fn(), resolveCompany: vi.fn() };
   // The transaction hands out the same repository mocks, as the behavioral spec does.
   const manager = { getRepository: vi.fn() };
@@ -115,10 +117,12 @@ describe('ReviewCyclesService', () => {
     accomplishments = createRepo();
     peers = createRepo();
     visibility = createRepo();
+    stageChoices = createRepo();
     manager.getRepository.mockReset().mockImplementation((entity: unknown) => {
       if (entity === Cycle) return cycles;
       if (entity === CyclePeerEvaluator) return peers;
       if (entity === CycleResultVisibility) return visibility;
+      if (entity === CycleStageVisibility) return stageChoices;
       if (entity === CycleParticipant) return participants;
       if (entity === CycleStage) return stages;
       if (entity === Assignment) return assignments;
@@ -156,6 +160,7 @@ describe('ReviewCyclesService', () => {
         { provide: getRepositoryToken(User), useValue: users },
         { provide: getRepositoryToken(CyclePeerEvaluator), useValue: peers },
         { provide: getRepositoryToken(CycleResultVisibility), useValue: visibility },
+        { provide: getRepositoryToken(CycleStageVisibility), useValue: stageChoices },
         { provide: CompanyResolver, useValue: resolver },
         { provide: DataSource, useValue: dataSource },
       ],
@@ -212,6 +217,10 @@ describe('ReviewCyclesService', () => {
       ],
     } as CreateReviewCycleDto;
     const HR_GUID = '00000000-0000-0000-0000-000000000023';
+    const stageVisibility = [
+      { perspective: 'self', employeeVisible: true, managerVisible: true },
+      { perspective: 'hr', employeeVisible: false, managerVisible: true },
+    ] as const;
 
     // The HR stage names a person: the company lists them.
     beforeEach(() => {
@@ -240,6 +249,28 @@ describe('ReviewCyclesService', () => {
 
       const saved = { description: 'Yearly review', accomplishmentDeadline: new Date('2027-04-10T00:00:00.000Z') };
       expect(cycles.save).toHaveBeenCalledWith(expect.objectContaining(saved));
+    });
+
+    it('stores the matrix in the draft transaction and returns it on a detail read', async () => {
+      cycles.findOne.mockResolvedValue(cycle({ state: 'draft' }));
+      stageChoices.save.mockImplementation(async (rows) => {
+        stageChoices.find.mockResolvedValue(Array.isArray(rows) ? rows : [rows]);
+        return rows;
+      });
+      await service.create({ ...DTO, stageVisibility: [...stageVisibility] }, 'user-1');
+
+      expect(visibility.save).toHaveBeenCalledWith(expect.objectContaining({ employeeVisible: false, managerVisible: true }));
+      expect(audit.save).toHaveBeenCalledWith(expect.objectContaining({
+        afterJson: expect.objectContaining({ stageVisibility }),
+      }));
+      expect((await service.getById('user-1', CYCLE_A)).stageVisibility).toEqual(stageVisibility);
+    });
+
+    it('refuses a stage visibility list that omits a configured stage before writing', async () => {
+      await expect(service.create({ ...DTO, stageVisibility: [stageVisibility[0]] }, 'user-1')).rejects.toMatchObject({
+        response: { details: [expect.objectContaining({ field: 'stageVisibility', code: 'INVALID_STAGE_VISIBILITY' })] },
+      });
+      expect(dataSource.transaction).not.toHaveBeenCalled();
     });
 
     it('stores null for a description and a deadline that are left out', async () => {
@@ -437,6 +468,22 @@ describe('ReviewCyclesService', () => {
       anonymityThreshold: 5,
       stages: [{ perspective: 'self', evaluatorRole: 'employee', deadline: '2027-04-07T00:00:00.000Z' }],
     } as CreateReviewCycleDto;
+
+    it('keeps retained matrix cells on a legacy edit and drops the removed stage', async () => {
+      cycles.findOne.mockResolvedValue(cycle({ state: 'draft' }));
+      const self = { cycleId: CYCLE_A, perspective: 'self', employeeVisible: false, managerVisible: true } as const;
+      stageChoices.find.mockResolvedValue([
+        self, { cycleId: CYCLE_A, perspective: 'peer', employeeVisible: true, managerVisible: false },
+      ]);
+
+      await service.update('user-1', CYCLE_A, { ...CHANGE, employeeVisible: true });
+
+      expect(stageChoices.delete).toHaveBeenCalledWith({ cycleId: CYCLE_A });
+      expect(stageChoices.save).toHaveBeenCalledWith([self]);
+      expect(visibility.save).toHaveBeenCalledWith({
+        cycleId: CYCLE_A, employeeVisible: false, managerVisible: true, earlierAnswersVisible: false,
+      });
+    });
 
     it('leaves earlier answers closed for a draft that stored no choice: a change opens nothing by itself (D5)', async () => {
       cycles.findOne.mockResolvedValue(cycle({ state: 'draft' }));
@@ -1006,6 +1053,17 @@ describe('ReviewCyclesService', () => {
         [SECOND, 'manager', 'Zed DotTech', 'not_started', true],
       ]);
       expect(rows[1]?.assignments).toEqual([]);
+    });
+
+    it('marks the row of the signed-in employee, and no other', async () => {
+      resolver.resolveAccount.mockResolvedValue({ company: COMPANY, actorId: ZED });
+
+      const rows = await service.getParticipants('user-1', CYCLE_A);
+
+      expect(rows.map((row) => [row.name, row.isCaller])).toEqual([
+        ['Iging DotTech', false],
+        ['Zed DotTech', true],
+      ]);
     });
 
     it('names no evaluator of a peer or upward stage, to an administrator either (Res-008)', async () => {

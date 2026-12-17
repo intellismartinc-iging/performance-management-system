@@ -1,8 +1,8 @@
 import { CycleParticipant } from '../../review-cycles/entities/cycle-participant.entity.js';
-import { CycleResultVisibility } from '../../review-cycles/entities/cycle-result-visibility.entity.js';
 import { Cycle } from '../../review-cycles/entities/cycle.entity.js';
 import { EvaluationSnapshot } from '../../review-cycles/entities/evaluation-snapshot.entity.js';
-import { canRead } from '../../review-cycles/services/results.service.js';
+import { resultAccess } from '../../review-cycles/services/results.service.js';
+import { resultVisibilityOf } from '../../review-cycles/services/result-visibility.js';
 import { findIn, type ReportContext } from './report-kit.js';
 
 export interface ReadableResult {
@@ -18,16 +18,15 @@ export async function readableResults({ db, reader, people }: ReportContext): Pr
   const snapshots = await findIn(db, EvaluationSnapshot, 'cycleId', cycleById.keys());
   const [participants, visibility] = await Promise.all([
     findIn(db, CycleParticipant, 'participantId', snapshots.map((row) => row.participantId)),
-    findIn(db, CycleResultVisibility, 'cycleId', snapshots.map((row) => row.cycleId)),
+    resultVisibilityOf(db, snapshots.filter((row) => row.releasedAt !== null).map((row) => row.cycleId)),
   ]);
   const employeeOf = new Map(participants.map((row) => [row.participantId, row.employeeId]));
-  const readers = new Map(visibility.map((row) => [row.cycleId, row]));
 
   return snapshots.flatMap((snapshot) => {
     const cycle = cycleById.get(snapshot.cycleId);
     const employeeId = employeeOf.get(snapshot.participantId);
     if (!cycle || !employeeId || !people.has(employeeId)) return [];
     const found = { snapshot, cycle, employeeId };
-    return canRead(reader, found, reader.team, readers.get(cycle.cycleId)) ? [found] : [];
+    return resultAccess(reader, found, reader.team, visibility.get(cycle.cycleId)) === 'full' ? [found] : [];
   });
 }

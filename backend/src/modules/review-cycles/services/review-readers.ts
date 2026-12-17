@@ -1,4 +1,4 @@
-import type { EvaluatorType } from '@pms/shared-types';
+import type { EvaluatorType, StageVisibility } from '@pms/shared-types';
 import type { Assignment } from '../entities/assignment.entity.js';
 import type { CycleStage } from '../entities/cycle-stage.entity.js';
 import type { Cycle } from '../entities/cycle.entity.js';
@@ -20,6 +20,7 @@ export interface Colleague {
   /** The assignments of the participant. */
   assignments: Assignment[];
   readers: Readers;
+  stageVisibility: readonly StageVisibility[];
   /** The employees whom the person manages today. */
   team: ReadonlySet<string>;
 }
@@ -45,5 +46,5 @@ export function readsColleagueReview(colleague: Colleague): boolean {
   if (isAnonymous(stage.perspective)) return false;
   if (isLaterReviewer(colleague)) return true;
   const isReleased = Boolean(cycle.releasedAt) && PARTICIPANT_CYCLE_STATES.includes(cycle.state);
-  return isReleased && readsAfterRelease({ actorId, employeeId: subjectId, team, readers });
+  return isReleased && readsAfterRelease({ actorId, employeeId: subjectId, team, readers }, stage.perspective, colleague.stageVisibility);
 }
